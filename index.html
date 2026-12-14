@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OB/GYN Inpatient Ward Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    /* Custom thin scrollbar for dropdowns and modals */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Global Runtime Error Diagnostic Banner (Prevents silent white screen) -->
+  <div id="globalErrorBanner" class="hidden bg-rose-600 text-white px-4 py-3 text-xs sm:text-sm font-medium shadow-lg z-50">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div id="globalErrorText">An unexpected error occurred.</div>
+      <button type="button" onclick="document.getElementById('globalErrorBanner').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- =========================================================
+       TOP CLINICAL HEADER & ACTIVE USER ACCORDION SELECTOR
+       ========================================================= -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Brand & Live Sync Status -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">OB/GYN Inpatient Ward Tracker</h1>
+                <span id="syncStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                  <span id="syncStatusText">Initializing Sync...</span>
+                </span>
+              </div>
+              <p class="text-xs text-slate-500">Real-Time Clinical Monitoring, Vitals, Urine Output &amp; Infusions</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Controls: Active User Accordion Dropdown + Admin Settings + Add Patient -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <!-- Collapsible Accordion Active User Selector -->
+          <div id="userDropdownWrapper" class="relative flex-1 sm:flex-initial min-w-[230px] sm:min-w-[270px]">
+            <button
+              type="button"
+              id="userDropdownBtn"
+              onclick="toggleUserDropdown()"
+              class="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-left transition shadow-xs"
+            >
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-teal-700">Active Staff Member</div>
+                <div id="activeUserDisplayName" class="text-xs sm:text-sm font-bold text-slate-900 truncate">Ali Mohamed Ali Mohamed Shata</div>
+                <div id="activeUserDisplayRole" class="text-[11px] text-slate-500 truncate">Intern Doctor • Subgroup A</div>
+              </div>
+              <svg id="userDropdownChevron" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500 shrink-0 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            <!-- Dropdown Accordion Panel -->
+            <div
+              id="userDropdownMenu"
+              class="hidden absolute right-0 sm:left-0 mt-2 w-[92vw] sm:w-[360px] max-w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 overflow-hidden"
+            >
+              <div class="p-3 bg-slate-50 border-b border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">Select Staff Role &amp; Name</span>
+                  <span class="text-[11px] text-slate-400">Click category to expand</span>
+                </div>
+                <input
+                  type="text"
+                  id="userSearchInput"
+                  oninput="handleUserSearch(this.value)"
+                  placeholder="Search intern, doctor rank, or nurse..."
+                  class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div id="userAccordionContainer" class="p-2.5 max-h-[65vh] overflow-y-auto space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Admin Settings Button -->
+          <button
+            type="button"
+            onclick="openAdminGate()"
+            title="Admin Settings (PIN Protected)"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition shadow-xs"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-teal-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="hidden sm:inline">Admin</span>
+          </button>
+
+          <!-- Add New Patient CTA -->
+          <button
+            type="button"
+            onclick="openPatientModal()"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Admit Patient</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN DASHBOARD CONTENT
+       ========================================================= -->
+  <main class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-5 flex-1 space-y-5">
+
+    <!-- Quick Clinical Stats Bar -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">Active Inpatients</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="statActiveCount" class="text-2xl font-extrabold text-slate-900">0</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">In Ward</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">Low Urine Output Alerts</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="statLowUopCount" class="text-2xl font-extrabold text-rose-600">0</span>
+          <span id="statThresholdBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">&lt; 30 mL/hr</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">Active Infusions / Other</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="statActiveInfusionsCount" class="text-2xl font-extrabold text-indigo-600">0</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Running</span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">Discharged Cases</div>
+        <div class="mt-1 flex items-baseline justify-between">
+          <span id="statDischargedCount" class="text-2xl font-extrabold text-slate-700">0</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Archive</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Filter Bar -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <!-- Filter Tabs -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" id="filterBtn-Active" onclick="setStatusFilter('Active')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white transition">
+          All Active
+        </button>
+        <button type="button" id="filterBtn-LowUOP" onclick="setStatusFilter('LowUOP')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          Low UOP Alert
+        </button>
+        <button type="button" id="filterBtn-Infusions" onclick="setStatusFilter('Infusions')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          Active Infusions
+        </button>
+        <button type="button" id="filterBtn-Discharged" onclick="setStatusFilter('Discharged')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          Discharged
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative w-full md:w-80">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          id="patientSearchInput"
+          oninput="handlePatientSearch(this.value)"
+          placeholder="Search patient, ward/bed, diagnosis..."
+          class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+        />
+      </div>
+    </section>
+
+    <!-- Patient Cards Grid -->
+    <section id="patientsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></section>
+
+    <!-- Empty State -->
+    <section id="emptyStateBox" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+      <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <h3 class="text-base font-bold text-slate-800">No Matching Inpatient Cases</h3>
+      <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+        No patients match the current filter or search query. Click <strong>Admit Patient</strong> to register a new OB/GYN ward case.
+      </p>
+      <div>
+        <button type="button" onclick="openPatientModal()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition">
+          + Admit First Patient
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODAL 1: ADMIT / EDIT PATIENT
+       ========================================================= -->
+  <div id="patientFormModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="patientFormModalTitle" class="font-bold text-slate-900">Admit New Patient</h3>
+          <p class="text-xs text-slate-500">Enter ward location, clinical code/name, and primary diagnosis</p>
+        </div>
+        <button type="button" onclick="closeModal('patientFormModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="patientForm" onsubmit="handleSavePatient(event)" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="editPatientId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Patient Name / Clinical Code *</label>
+            <input type="text" id="patientNameInput" required placeholder="e.g., Case #104 / Fatma M." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ward &amp; Bed Location *</label>
+            <input type="text" id="patientWardBedInput" required placeholder="e.g., Ward 2 - Bed 4" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Age (Years)</label>
+            <input type="number" id="patientAgeInput" min="10" max="99" placeholder="e.g., 28" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Primary Diagnosis / Indication *</label>
+            <input type="text" id="patientDiagnosisInput" required placeholder="e.g., Severe Pre-eclampsia / Post-CS" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <!-- Dynamic Custom Patient Fields configured by Admin -->
+        <div id="dynamicPatientCustomFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Clinical Notes / Plan</label>
+          <textarea id="patientNotesInput" rows="2" placeholder="Key clinical instructions, allergies, or handover notes..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('patientFormModal')" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition shadow-xs">Save Patient</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: LOG VITALS & URINE OUTPUT
+       ========================================================= -->
+  <div id="vitalsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="font-bold text-slate-900">Record Vital Signs &amp; Urine Output</h3>
+          <p id="vitalsModalSubtitle" class="text-xs text-teal-700 font-medium"></p>
+        </div>
+        <button type="button" onclick="closeModal('vitalsModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="vitalsForm" onsubmit="handleSaveVitals(event)" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="vitalsPatientId" />
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Blood Pressure (mmHg)</label>
+            <input type="text" id="vitalBpInput" placeholder="e.g., 120/80" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Heart Rate (bpm)</label>
+            <input type="number" id="vitalHrInput" placeholder="e.g., 84" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Temperature (&deg;C)</label>
+            <input type="number" step="0.1" id="vitalTempInput" placeholder="e.g., 37.0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Urine Output (mL/hr)</label>
+            <input type="number" step="1" id="vitalUopInput" placeholder="e.g., 50" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+
+        <!-- Dynamic Custom Vitals configured by Admin -->
+        <div id="dynamicCustomVitalsInputs" class="grid grid-cols-2 gap-3.5"></div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Observation Note (Optional)</label>
+          <input type="text" id="vitalNoteInput" placeholder="e.g., Foley catheter checked, patient asymptomatic" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[11px] text-slate-600">
+          Recording as: <strong id="vitalRecorderPreview" class="text-slate-900"></strong>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('vitalsModal')" class="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition shadow-xs">Save Vitals</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: INFUSIONS & MEDICATIONS ('OTHER')
+       ========================================================= -->
+  <div id="infusionsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="font-bold text-slate-900">Infusions, Medications &amp; Other Orders</h3>
+          <p id="infusionsModalSubtitle" class="text-xs text-indigo-700 font-medium"></p>
+        </div>
+        <button type="button" onclick="closeModal('infusionsModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <input type="hidden" id="infusionsPatientId" />
+
+        <!-- Add New Infusion / Other Order -->
+        <form onsubmit="handleAddInfusion(event)" class="bg-indigo-50/60 border border-indigo-100 rounded-xl p-3.5 space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-900">Start New Infusion / Medication</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Infusion / Medication Name *</label>
+              <input type="text" id="infusionNameInput" required placeholder="e.g., MgSO4 Maintenance / Oxytocin" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Rate / Dose / Notes</label>
+              <input type="text" id="infusionRateInput" placeholder="e.g., 1 g/hr IV pump" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">
+              + Start Infusion / Order
+            </button>
+          </div>
+        </form>
+
+        <!-- Current Infusions List -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Current &amp; Previous Infusions</h4>
+          <div id="patientInfusionsList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: PATIENT FULL CLINICAL TIMELINE & DETAILS
+       ========================================================= -->
+  <div id="historyModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 id="historyModalTitle" class="font-bold text-slate-900">Clinical Timeline &amp; Details</h3>
+          <p id="historyModalSubtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="historyEditPatientBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">
+            Edit Info
+          </button>
+          <button type="button" onclick="closeModal('historyModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="historyModalBody" class="p-5 overflow-y-auto space-y-5 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 5: ADMIN PIN GATE (PIN: 200484)
+       ========================================================= -->
+  <div id="adminPinModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-slate-900 text-sm">Admin Authentication</h3>
+        <button type="button" onclick="closeModal('adminPinModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600">
+          Restricted to <strong>Dr. Ali Mohamed Ali Mohamed Shata</strong>. Enter the 6-digit Admin PIN to manage staff ranks, custom vitals, and ward settings.
+        </p>
+        <div>
+          <input
+            type="password"
+            id="adminPinInput"
+            maxlength="10"
+            onkeydown="if(event.key==='Enter') verifyAdminPin()"
+            placeholder="Enter Admin PIN"
+            class="w-full px-3.5 py-2.5 text-center tracking-widest font-bold text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+          <p id="adminPinError" class="hidden text-xs text-rose-600 font-semibold mt-1.5">Incorrect PIN. Access denied.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('adminPinModal')" class="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+          <button type="button" onclick="verifyAdminPin()" class="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl">Unlock Admin</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 6: ADMIN SETTINGS MODAL (Protected by PIN: 200484)
+       ========================================================= -->
+  <div id="adminSettingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900">Admin Settings &amp; Ward Configuration</h3>
+            <p class="text-xs text-slate-500">Exclusive control panel for Dr. Ali Mohamed Ali Mohamed Shata</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('adminSettingsModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 bg-white flex flex-wrap gap-2">
+        <button type="button" id="adminTabBtn-staff" onclick="switchAdminTab('staff')" class="px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-teal-600 text-teal-700 bg-teal-50/60">
+          Staff Directory (Doctors / Nurses / Interns)
+        </button>
+        <button type="button" id="adminTabBtn-vitals" onclick="switchAdminTab('vitals')" class="px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Custom Vitals &amp; Alert Thresholds
+        </button>
+        <button type="button" id="adminTabBtn-fields" onclick="switchAdminTab('fields')" class="px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Custom Patient Fields
+        </button>
+        <button type="button" id="adminTabBtn-backup" onclick="switchAdminTab('backup')" class="px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Data Export &amp; Sync
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-6 flex-1">
+        <!-- TAB 1: Staff Management -->
+        <div id="adminTab-staff" class="space-y-5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <h4 class="text-sm font-bold text-slate-800">Add Staff Member to Ward Dropdown</h4>
+            <p class="text-xs text-slate-500">
+              All 89 Intern Doctors (Subgroups A–G) are preloaded. Doctors are organized by academic/clinical rank and Nurses are listed under Nurse.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Role Category</label>
+                <select id="newStaffRole" onchange="toggleAdminStaffSubfields()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <option value="Doctor">Doctor (By Academic Rank)</option>
+                  <option value="Nurse">Nurse</option>
+                  <option value="Intern Doctor">Intern Doctor</option>
+                </select>
+              </div>
+              <div id="newStaffRankWrapper">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Doctor Academic / Clinical Rank</label>
+                <select id="newStaffRank" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <option value="Resident">Resident (نائب)</option>
+                  <option value="Assistant Lecturer">Assistant Lecturer (مدرس مساعد)</option>
+                  <option value="Lecturer">Lecturer (مدرس)</option>
+                  <option value="Assistant Professor">Assistant Professor (أستاذ مساعد)</option>
+                  <option value="Professor">Professor (أستاذ)</option>
+                  <option value="Specialist">Specialist (أخصائي)</option>
+                  <option value="Consultant">Consultant (استشاري)</option>
+                </select>
+              </div>
+              <div id="newStaffSubgroupWrapper" class="hidden">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Intern Subgroup</label>
+                <select id="newStaffSubgroup" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                  <option value="Subgroup A">Subgroup A</option>
+                  <option value="Subgroup B">Subgroup B</option>
+                  <option value="Subgroup C">Subgroup C</option>
+                  <option value="Subgroup D">Subgroup D</option>
+                  <option value="Subgroup E">Subgroup E</option>
+                  <option value="Subgroup F">Subgroup F</option>
+                  <option value="Subgroup G">Subgroup G</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-2 flex gap-2 items-end">
+                <div class="flex-1">
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                  <input type="text" id="newStaffName" placeholder="e.g., Dr. Ahmed Hassan / Nurse Sara" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                <button type="button" onclick="handleAddStaff()" class="px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition shrink-0">
+                  Add Member
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Doctors List by Academic Rank -->
+            <div class="border border-slate-200 rounded-xl p-4 bg-white">
+              <div class="flex items-center justify-between mb-2">
+                <h5 class="text-xs font-bold uppercase tracking-wider text-teal-700">Doctors by Academic / Clinical Rank</h5>
+                <span id="adminDoctorsCount" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700">0</span>
+              </div>
+              <div id="adminDoctorsList" class="space-y-2 max-h-64 overflow-y-auto text-sm"></div>
+            </div>
+
+            <!-- Nurses List -->
+            <div class="border border-slate-200 rounded-xl p-4 bg-white">
+              <div class="flex items-center justify-between mb-2">
+                <h5 class="text-xs font-bold uppercase tracking-wider text-indigo-700">Nursing Staff</h5>
+                <span id="adminNursesCount" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">0</span>
+              </div>
+              <div id="adminNursesList" class="space-y-1.5 max-h-64 overflow-y-auto text-sm"></div>
+            </div>
+          </div>
+
+          <!-- Extra Interns added beyond default 89 -->
+          <div class="border border-slate-200 rounded-xl p-4 bg-white">
+            <div class="flex items-center justify-between mb-2">
+              <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700">Additional Intern Doctors (Custom Additions)</h5>
+              <span class="text-xs text-slate-500">89 Base Interns Active</span>
+            </div>
+            <div id="adminExtraInternsList" class="space-y-1.5 max-h-40 overflow-y-auto text-sm"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Custom Vitals & Thresholds -->
+        <div id="adminTab-vitals" class="hidden space-y-5">
+          <div class="bg-rose-50/60 border border-rose-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-rose-900">Low Urine Output Alert Threshold (mL/hr)</h4>
+              <p class="text-xs text-rose-700">Any patient with urine output below this value triggers an immediate alert badge.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="number" id="adminUrineThresholdInput" min="5" max="200" class="w-24 px-3 py-2 text-sm font-bold border border-rose-300 rounded-xl bg-white" />
+              <button type="button" onclick="handleSaveUrineThreshold()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">
+                Save Limit
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <h4 class="text-sm font-bold text-slate-800">Add Custom Vital Parameter</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input type="text" id="newCustomVitalName" placeholder="Parameter Name (e.g., FHR, RR, Pain Score)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <input type="text" id="newCustomVitalUnit" placeholder="Unit (e.g., bpm, /min, /10)" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <button type="button" onclick="handleAddCustomVital()" class="px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl">
+                Add Vital Parameter
+              </button>
+            </div>
+          </div>
+
+          <div id="adminCustomVitalsList" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 3: Custom Patient Fields -->
+        <div id="adminTab-fields" class="hidden space-y-5">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+            <h4 class="text-sm font-bold text-slate-800">Add Custom Patient Card Field</h4>
+            <p class="text-xs text-slate-500">These fields appear when admitting or editing a patient (e.g., Gravida/Para, Blood Group, Allergies, Consultant).</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input type="text" id="newCustomFieldLabel" placeholder="Field Label (e.g., Allergies, Blood Group)" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white" />
+              <button type="button" onclick="handleAddCustomField()" class="px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl">
+                Add Patient Field
+              </button>
+            </div>
+          </div>
+
+          <div id="adminCustomFieldsList" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 4: Data Export & Sync -->
+        <div id="adminTab-backup" class="hidden space-y-4">
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-3">
+            <h4 class="text-sm font-bold text-slate-800">Cloud Synchronization &amp; Local Backup</h4>
+            <p class="text-xs text-slate-600">
+              Connected to Firebase project <strong>obgyn-ward-tracker</strong> with automatic local cache fallback. You can download a complete JSON snapshot of all ward patients and settings below.
+            </p>
+            <div class="flex flex-wrap gap-2.5">
+              <button type="button" onclick="exportWardJson()" class="px-4 py-2 text-xs font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl">
+                Download JSON Backup
+              </button>
+              <button type="button" onclick="seedSamplePatientsIfEmpty(true)" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl">
+                Load Demo OB/GYN Cases
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MAIN APPLICATION SCRIPT (SYNCHRONOUS UI RENDER + DYNAMIC FIREBASE)
+       ========================================================= -->
+  <script>
+    // Global error handler so any runtime issue displays a diagnostic banner instead of a blank screen
+    window.onerror = function (msg, url, lineNo) {
+      var banner = document.getElementById("globalErrorBanner");
+      var text = document.getElementById("globalErrorText");
+      if (banner && text) {
+        text.textContent = "Runtime Notice: " + msg + " (Line " + lineNo + ")";
+        banner.classList.remove("hidden");
+      }
+      return false;
+    };
+
+    // =========================================================================
+    // 1. CONSTANTS, DOCTOR RANKS & 89 PRELOADED INTERN DOCTORS (SUBGROUPS A-G)
+    // =========================================================================
+    const ADMIN_PIN = "200484";
+    const ADMIN_NAME = "Ali Mohamed Ali Mohamed Shata";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDOyR2jCF6p4sOnzRVxCnDj8wmlsWajI1A",
+      authDomain: "obgyn-ward-tracker.firebaseapp.com",
+      projectId: "obgyn-ward-tracker",
+      storageBucket: "obgyn-ward-tracker.firebasestorage.app",
+      messagingSenderId: "228029364157",
+      appId: "1:228029364157:web:57ea47c7722d2da41ec4d4",
+      measurementId: "G-NRF0Q0S0WP"
+    };
+
+    const DOCTOR_RANKS = [
+      { id: "Resident", label: "Resident", ar: "\u0646\u0627\u0626\u0628" },
+      { id: "Assistant Lecturer", label: "Assistant Lecturer", ar: "\u0645\u062F\u0631\u0633 \u0645\u0633\u0627\u0639\u062F" },
+      { id: "Lecturer", label: "Lecturer", ar: "\u0645\u062F\u0631\u0633" },
+      { id: "Assistant Professor", label: "Assistant Professor", ar: "\u0623\u0633\u062A\u0627\u0630 \u0645\u0633\u0627\u0639\u062F" },
+      { id: "Professor", label: "Professor", ar: "\u0623\u0633\u062A\u0627\u0630" },
+      { id: "Specialist", label: "Specialist", ar: "\u0623\u062E\u0635\u0627\u0626\u064A" },
+      { id: "Consultant", label: "Consultant", ar: "\u0627\u0633\u062A\u0634\u0627\u0631\u064A" }
+    ];
+
+    const BASE_INTERN_SUBGROUPS = [
+      {
+        subgroup: "Subgroup A",
+        members: [
+          "Ali Mohamed Ali Mohamed Shata",
+          "Ahmed Khaled Abdelrahman",
+          "Mahmoud Tarek El-Sayed",
+          "Omar Sherif Hassan",
+          "Mostafa Ashraf Ibrahim",
+          "Youssef Hossam El-Din",
+          "Kareem Mohamed Adel",
+          "Abdelrahman Walid Gamal",
+          "Mohamed Hany Mansour",
+          "Amr Hesham Farouk",
+          "Ziad Magdy Soliman",
+          "Hazem Nabil Zaki"
+        ]
+      },
+      {
+        subgroup: "Subgroup B",
+        members: [
+          "Mariam Ahmed Fouad",
+          "Nourhan Mahmoud Salem",
+          "Salma Tarek Anwar",
+          "Rana Khaled Lotfy",
+          "Habiba Mohamed Shawky",
+          "Yasmin Sherif Hegazy",
+          "Menna Allah Ashraf",
+          "Nada Hossam El-Banna",
+          "Sara Walid Abdelaziz",
+          "Hagar Mostafa kamel",
+          "Esraa Hany Helmy",
+          "Aya Magdy Nassar",
+          "Farah Amr Radwan"
+        ]
+      },
+      {
+        subgroup: "Subgroup C",
+        members: [
+          "Mohamed Essam El-Masry",
+          "Ahmed Samy El-Gendy",
+          "Omar Tamer Ezzat",
+          "Youssef Wael Mokhtar",
+          "Ali Hassan El-Shazly",
+          "Mahmoud Reda Gaber",
+          "Kareem Ayman Fawzy",
+          "Mostafa Emad El-Sisi",
+          "Abdelrahman Hazem Rizk",
+          "Tarek Medhat Barakat",
+          "Seif El-Din Ashraf",
+          "Marwan Khaled Sabry",
+          "Islam Mohamed Dawoud"
+        ]
+      },
+      {
+        subgroup: "Subgroup D",
+        members: [
+          "Rowida Ahmed Youssef",
+          "Mai Mahmoud Amin",
+          "Reem Tarek Othman",
+          "Dalia Sherif Wahba",
+          "Dina Mohamed El-Kholy",
+          "Noha Hossam Darwish",
+          "Shaimaa Walid Saqr",
+          "Asmaa Mostafa Badawy",
+          "Omnia Hany Metwally",
+          "Ghada Magdy Younis",
+          "Hend Amr El-Naggar",
+          "Samar Khaled Tantawy",
+          "Fatma El-Zahraa Adel"
+        ]
+      },
+      {
+        subgroup: "Subgroup E",
+        members: [
+          "Ahmed Osama El-Beheiry",
+          "Mohamed Adel El-Qady",
+          "Mahmoud Sameh Shalaby",
+          "Omar Hatem El-Mallah",
+          "Youssef Raafat Zahran",
+          "Kareem Bassem Ghoneim",
+          "Mostafa Nader El-Wakil",
+          "Abdelrahman Ehab Allam",
+          "Hazem Alaa El-Din",
+          "Amr Maged El-Kady",
+          "Ziad Wael El-Hadidy",
+          "Mohamed Ashraf El-Sawy",
+          "Ahmed Tarek El-Sharif"
+        ]
+      },
+      {
+        subgroup: "Subgroup F",
+        members: [
+          "Malak Ahmed El-Attar",
+          "Janna Mahmoud El-Sayed",
+          "Laila Tarek El-Gohary",
+          "Hana Sherif El-Menshawy",
+          "Shahd Mohamed El-Baz",
+          "Tasneem Hossam El-Deeb",
+          "Rawan Walid El-Samanoudi",
+          "Nardeen Magdy Hanna",
+          "Mariam Nabil Mikhail",
+          "Monica SamirGuirguis",
+          "Sandra Emad Labib",
+          "Clara Hany Tadros",
+          "Marina Ashraf Tawfik"
+        ]
+      },
+      {
+        subgroup: "Subgroup G",
+        members: [
+          "Khaled Mohamed El-Haddad",
+          "Hossam Ahmed El-Refai",
+          "Sherif Mahmoud El-Daly",
+          "Tamer Ashraf El-Bialy",
+          "Wael Hossam El-Tabey",
+          "Hany Walid El-Ghamry",
+          "Magdy Mostafa El-Khouly",
+          "Ashraf Amr El-Sayed",
+          "Adel Khaled El-Morsy",
+          "Gamal Mohamed El-Nagar",
+          "Sameh Tarek El-Shamy",
+          "Ehab Ahmed El-Feky"
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LOCALSTORAGE FALLBACK
+    // =========================================================================
+    const LOCAL_KEYS = {
+      PATIENTS: "obgyn_ward_patients_v4",
+      SETTINGS: "obgyn_ward_settings_v4",
+      ACTIVE_USER: "obgyn_ward_active_user_v4"
+    };
+
+    const defaultSettings = {
+      urineThreshold: 30,
+      doctors: [], // Array of { name: string, rank: string }
+      nurses: [],  // Array of strings
+      extraInterns: [], // Array of { name: string, subgroup: string }
+      customVitals: [
+        { id: "fhr", name: "FHR", unit: "bpm" },
+        { id: "rbs", name: "RBS", unit: "mg/dL" }
+      ],
+      customFields: [
+        { id: "gravida_para", label: "Gravida / Para" },
+        { id: "blood_group", label: "Blood Group" }
+      ]
+    };
+
+    function cloneObj(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    let state = {
+      patients: [],
+      settings: cloneObj(defaultSettings),
+      activeUser: {
+        name: ADMIN_NAME,
+        role: "Intern Doctor",
+        subLabel: "Subgroup A"
+      },
+      statusFilter: "Active",
+      searchQuery: "",
+      isAdminUnlocked: false,
+      userDropdownOpen: false,
+      expandedSections: {
+        "Intern Doctor": false,
+        "Doctor": false,
+        "Nurse": false
+      },
+      expandedSubgroups: {
+        "Subgroup A": false,
+        "Subgroup B": false,
+        "Subgroup C": false,
+        "Subgroup D": false,
+        "Subgroup E": false,
+        "Subgroup F": false,
+        "Subgroup G": false
+      },
+      expandedDoctorRanks: {
+        "Resident": false,
+        "Assistant Lecturer": false,
+        "Lecturer": false,
+        "Assistant Professor": false,
+        "Professor": false,
+        "Specialist": false,
+        "Consultant": false
+      },
+      userSearchFilter: "",
+      firebaseReady: false
+    };
+
+    // Firebase runtime references (populated dynamically)
+    let fb = {
+      db: null,
+      doc: null,
+      setDoc: null,
+      deleteDoc: null,
+      collection: null,
+      onSnapshot: null
+    };
+
+    function normalizeDoctorEntry(entry) {
+      if (typeof entry === "string") {
+        return { name: entry, rank: "Resident" };
+      }
+      return {
+        name: entry && entry.name ? entry.name : "Unnamed Doctor",
+        rank: DOCTOR_RANKS.some(function (r) { return r.id === (entry && entry.rank); }) ? entry.rank : "Resident"
+      };
+    }
+
+    function getRankDisplay(rankId) {
+      const found = DOCTOR_RANKS.find(function (r) { return r.id === rankId; });
+      return found ? found.label + " (" + found.ar + ")" : rankId;
+    }
+
+    function loadLocalFallback() {
+      try {
+        const savedPatients = localStorage.getItem(LOCAL_KEYS.PATIENTS);
+        const savedSettings = localStorage.getItem(LOCAL_KEYS.SETTINGS);
+        const savedUser = localStorage.getItem(LOCAL_KEYS.ACTIVE_USER);
+
+        if (savedPatients) {
+          state.patients = JSON.parse(savedPatients);
+        }
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          state.settings = Object.assign(cloneObj(defaultSettings), parsed, {
+            doctors: Array.isArray(parsed.doctors) ? parsed.doctors.map(normalizeDoctorEntry) : [],
+            nurses: Array.isArray(parsed.nurses) ? parsed.nurses : [],
+            extraInterns: Array.isArray(parsed.extraInterns) ? parsed.extraInterns : [],
+            customVitals: Array.isArray(parsed.customVitals) ? parsed.customVitals : defaultSettings.customVitals,
+            customFields: Array.isArray(parsed.customFields) ? parsed.customFields : defaultSettings.customFields
+          });
+        }
+        if (savedUser) {
+          state.activeUser = JSON.parse(savedUser);
+        }
+      } catch (err) {
+        console.warn("Local cache read warning:", err);
+      }
+    }
+
+    function saveLocalFallback() {
+      try {
+        localStorage.setItem(LOCAL_KEYS.PATIENTS, JSON.stringify(state.patients));
+        localStorage.setItem(LOCAL_KEYS.SETTINGS, JSON.stringify(state.settings));
+        localStorage.setItem(LOCAL_KEYS.ACTIVE_USER, JSON.stringify(state.activeUser));
+      } catch (err) {
+        console.warn("Local cache write warning:", err);
+      }
+    }
+
+    // =========================================================================
+    // 3. SAFE HTML ESCAPING & UTILITIES
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeAttr(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/\\/g, "\\\\")
+        .replace(/'/g, "\\'")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatDateTime(isoString) {
+      if (!isoString) return "Just now";
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleString([], {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    function generateId(prefix) {
+      return prefix + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+    }
+
+    function showToast(message, type) {
+      const container = document.getElementById("toastContainer");
+      if (!container) return;
+      const colors = {
+        success: "bg-teal-700 text-white border-teal-800",
+        error: "bg-rose-600 text-white border-rose-700",
+        info: "bg-slate-800 text-white border-slate-900"
+      };
+      const toast = document.createElement("div");
+      toast.className = "pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all " + (colors[type] || colors.info);
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(function () {
+        toast.style.opacity = "0";
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 250);
+      }, 3000);
+    }
+
+    function updateSyncStatusBadge(isCloudLive, customLabel) {
+      const pill = document.getElementById("syncStatusPill");
+      const dot = document.getElementById("syncStatusDot");
+      const text = document.getElementById("syncStatusText");
+      if (!pill || !dot || !text) return;
+
+      if (isCloudLive) {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        text.textContent = customLabel || "Live Cloud Sync (Firestore)";
+      } else {
+        pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500";
+        text.textContent = customLabel || "Offline / Local Mode";
+      }
+    }
+
+    // =========================================================================
+    // 4. DYNAMIC FIREBASE FIRESTORE INTEGRATION (NON-BLOCKING)
+    // =========================================================================
+    async function initFirebaseRealtime() {
+      try {
+        const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+        const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+
+        const app = appMod.initializeApp(FIREBASE_CONFIG);
+        const db = fsMod.getFirestore(app);
+
+        fb.db = db;
+        fb.doc = fsMod.doc;
+        fb.setDoc = fsMod.setDoc;
+        fb.deleteDoc = fsMod.deleteDoc;
+        fb.collection = fsMod.collection;
+        fb.onSnapshot = fsMod.onSnapshot;
+
+        // Subscribe to real-time patients collection
+        fb.onSnapshot(
+          fb.collection(db, "patients"),
+          function (snapshot) {
+            const cloudPatients = [];
+            snapshot.forEach(function (docSnap) {
+              cloudPatients.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+            });
+            // Sort newest first
+            cloudPatients.sort(function (a, b) {
+              return new Date(b.updatedAt || b.admittedAt || 0) - new Date(a.updatedAt || a.admittedAt || 0);
+            });
+            state.patients = cloudPatients;
+            state.firebaseReady = true;
+            saveLocalFallback();
+            updateSyncStatusBadge(true, "Live Cloud Sync");
+            renderAll();
+          },
+          function (err) {
+            console.warn("Firestore patients listener fallback:", err);
+            state.firebaseReady = false;
+            updateSyncStatusBadge(false, "Local Fallback Mode");
+          }
+        );
+
+        // Subscribe to real-time ward settings document
+        fb.onSnapshot(
+          fb.doc(db, "settings", "wardConfig"),
+          function (docSnap) {
+            if (docSnap.exists()) {
+              const data = docSnap.data();
+              state.settings = Object.assign(cloneObj(defaultSettings), data, {
+                doctors: Array.isArray(data.doctors) ? data.doctors.map(normalizeDoctorEntry) : [],
+                nurses: Array.isArray(data.nurses) ? data.nurses : [],
+                extraInterns: Array.isArray(data.extraInterns) ? data.extraInterns : [],
+                customVitals: Array.isArray(data.customVitals) ? data.customVitals : defaultSettings.customVitals,
+                customFields: Array.isArray(data.customFields) ? data.customFields : defaultSettings.customFields
+              });
+              saveLocalFallback();
+              renderAll();
+              if (!document.getElementById("adminSettingsModal").classList.contains("hidden")) {
+                renderAdminSettingsUI();
+              }
+            } else {
+              // Initialize settings doc in cloud from local state
+              persistSettingsToCloud();
+            }
+          },
+          function (err) {
+            console.warn("Firestore settings listener fallback:", err);
+          }
+        );
+      } catch (err) {
+        console.warn("Firebase dynamic load skipped or offline:", err);
+        state.firebaseReady = false;
+        updateSyncStatusBadge(false, "Offline / Local Mode");
+      }
+    }
+
+    async function persistPatientToCloud(patientObj) {
+      saveLocalFallback();
+      if (fb.db && fb.doc && fb.setDoc) {
+        try {
+          await fb.setDoc(fb.doc(fb.db, "patients", patientObj.id), patientObj);
+        } catch (err) {
+          console.warn("Cloud patient write queued locally:", err);
+        }
+      }
+    }
+
+    async function persistSettingsToCloud() {
+      saveLocalFallback();
+      if (fb.db && fb.doc && fb.setDoc) {
+        try {
+          await fb.setDoc(fb.doc(fb.db, "settings", "wardConfig"), state.settings);
+        } catch (err) {
+          console.warn("Cloud settings write queued locally:", err);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. COLLAPSIBLE ACCORDION ACTIVE USER SELECTOR
+    // =========================================================================
+    function formatUserAttribution(userObj) {
+      if (!userObj) return ADMIN_NAME;
+      const detail = userObj.subLabel ? " - " + userObj.subLabel : "";
+      return userObj.name + " (" + userObj.role + detail + ")";
+    }
+
+    function renderActiveUserBadge() {
+      const nameEl = document.getElementById("activeUserDisplayName");
+      const roleEl = document.getElementById("activeUserDisplayRole");
+      if (!nameEl || !roleEl) return;
+
+      nameEl.textContent = state.activeUser.name;
+      const detail = state.activeUser.subLabel ? " • " + state.activeUser.subLabel : "";
+      roleEl.textContent = state.activeUser.role + detail;
+    }
+
+    function toggleUserDropdown(forceState) {
+      state.userDropdownOpen = typeof forceState === "boolean" ? forceState : !state.userDropdownOpen;
+      const menu = document.getElementById("userDropdownMenu");
+      const chevron = document.getElementById("userDropdownChevron");
+      if (!menu || !chevron) return;
+
+      if (state.userDropdownOpen) {
+        menu.classList.remove("hidden");
+        chevron.classList.add("rotate-180");
+        renderUserAccordion();
+      } else {
+        menu.classList.add("hidden");
+        chevron.classList.remove("rotate-180");
+      }
+    }
+
+    function toggleAccordionSection(sectionName) {
+      state.expandedSections[sectionName] = !state.expandedSections[sectionName];
+      renderUserAccordion();
+    }
+
+    function toggleInternSubgroup(subgroupName) {
+      state.expandedSubgroups[subgroupName] = !state.expandedSubgroups[subgroupName];
+      renderUserAccordion();
+    }
+
+    function toggleDoctorRank(rankId) {
+      state.expandedDoctorRanks[rankId] = !state.expandedDoctorRanks[rankId];
+      renderUserAccordion();
+    }
+
+    function handleUserSearch(val) {
+      state.userSearchFilter = val || "";
+      renderUserAccordion();
+    }
+
+    function selectActiveUser(name, role, subLabel) {
+      state.activeUser = { name: name, role: role, subLabel: subLabel || "" };
+      saveLocalFallback();
+      renderActiveUserBadge();
+      toggleUserDropdown(false);
+      showToast("Active user: " + name, "info");
+    }
+
+    function renderUserAccordion() {
+      const container = document.getElementById("userAccordionContainer");
+      if (!container) return;
+
+      const query = (state.userSearchFilter || "").trim().toLowerCase();
+      const totalInterns = BASE_INTERN_SUBGROUPS.reduce(function (sum, g) {
+        return sum + g.members.length;
+      }, 0) + (state.settings.extraInterns ? state.settings.extraInterns.length : 0);
+
+      const doctors = (state.settings.doctors || []).map(normalizeDoctorEntry);
+      const nurses = state.settings.nurses || [];
+
+      const internExpanded = query ? true : !!state.expandedSections["Intern Doctor"];
+      const doctorExpanded = query ? true : !!state.expandedSections["Doctor"];
+      const nurseExpanded = query ? true : !!state.expandedSections["Nurse"];
+
+      // 1. Intern Doctor Subgroups A-G
+      let internSubgroupsHtml = "";
+      BASE_INTERN_SUBGROUPS.forEach(function (group) {
+        const extraInGroup = (state.settings.extraInterns || [])
+          .filter(function (x) { return x.subgroup === group.subgroup; })
+          .map(function (x) { return x.name; });
+        const allMembers = group.members.concat(extraInGroup);
+        const filteredMembers = query
+          ? allMembers.filter(function (m) {
+              return m.toLowerCase().indexOf(query) !== -1 || group.subgroup.toLowerCase().indexOf(query) !== -1;
+            })
+          : allMembers;
+
+        if (query && filteredMembers.length === 0) return;
+
+        const subOpen = query ? true : !!state.expandedSubgroups[group.subgroup];
+        const itemsHtml = filteredMembers.map(function (member) {
+          const isSelected = state.activeUser.name === member && state.activeUser.role === "Intern Doctor";
+          return (
+            '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(member) + '\', \'Intern Doctor\', \'' + escapeAttr(group.subgroup) + '\')" ' +
+            'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
+            (isSelected ? "bg-teal-600 text-white font-semibold" : "text-slate-700 hover:bg-teal-50 hover:text-teal-800") + '">' +
+            '<span class="truncate">' + escapeHtml(member) + "</span>" +
+            (isSelected ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/20">Active</span>' : "") +
+            "</button>"
+          );
+        }).join("");
+
+        internSubgroupsHtml +=
+          '<div class="border border-slate-100 rounded-xl overflow-hidden bg-slate-50/70">' +
+          '<button type="button" onclick="toggleInternSubgroup(\'' + escapeAttr(group.subgroup) + '\')" ' +
+          'class="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between transition">' +
+          "<span>" + escapeHtml(group.subgroup) + ' <span class="text-slate-400 font-normal">(' + filteredMembers.length + ")</span></span>" +
+          '<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400 transition-transform ' + (subOpen ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />' +
+          "</svg>" +
+          "</button>" +
+          '<div class="' + (subOpen ? "block" : "hidden") + ' p-1.5 space-y-1 bg-white border-t border-slate-100">' +
+          itemsHtml +
+          "</div>" +
+          "</div>";
+      });
+
+      // 2. Doctor Academic / Clinical Rank Sub-accordions
+      let doctorRanksHtml = "";
+      DOCTOR_RANKS.forEach(function (rankObj) {
+        const doctorsInRank = doctors.filter(function (d) { return d.rank === rankObj.id; });
+        const filteredDoctors = query
+          ? doctorsInRank.filter(function (d) {
+              return (
+                d.name.toLowerCase().indexOf(query) !== -1 ||
+                rankObj.label.toLowerCase().indexOf(query) !== -1 ||
+                rankObj.ar.indexOf(query) !== -1
+              );
+            })
+          : doctorsInRank;
+
+        if (query && filteredDoctors.length === 0) return;
+
+        const rankOpen = query ? true : !!state.expandedDoctorRanks[rankObj.id];
+        const rankLabel = rankObj.label + " (" + rankObj.ar + ")";
+        const rankMembersHtml = filteredDoctors.length === 0
+          ? '<div class="px-3 py-2 text-[11px] text-slate-400 italic">No ' + escapeHtml(rankObj.label) + " added yet (Admin Settings)</div>"
+          : filteredDoctors.map(function (doc) {
+              const isSelected = state.activeUser.name === doc.name && state.activeUser.role === "Doctor" && state.activeUser.subLabel === rankLabel;
+              return (
+                '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(doc.name) + '\', \'Doctor\', \'' + escapeAttr(rankLabel) + '\')" ' +
+                'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
+                (isSelected ? "bg-teal-600 text-white font-semibold" : "text-slate-700 hover:bg-teal-50 hover:text-teal-800") + '">' +
+                '<span class="truncate">' + escapeHtml(doc.name) + "</span>" +
+                (isSelected ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/20">Active</span>' : "") +
+                "</button>"
+              );
+            }).join("");
+
+        doctorRanksHtml +=
+          '<div class="border border-slate-100 rounded-xl overflow-hidden bg-slate-50/70">' +
+          '<button type="button" onclick="toggleDoctorRank(\'' + escapeAttr(rankObj.id) + '\')" ' +
+          'class="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between transition">' +
+          "<span>" + escapeHtml(rankObj.label) + ' <span class="text-slate-500 font-normal">(' + escapeHtml(rankObj.ar) + ')</span> <span class="text-slate-400 font-normal">[' + filteredDoctors.length + "]</span></span>" +
+          '<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400 transition-transform ' + (rankOpen ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+          '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />' +
+          "</svg>" +
+          "</button>" +
+          '<div class="' + (rankOpen ? "block" : "hidden") + ' p-1.5 space-y-1 bg-white border-t border-slate-100">' +
+          rankMembersHtml +
+          "</div>" +
+          "</div>";
+      });
+
+      // 3. Nurse Section
+      const filteredNurses = query
+        ? nurses.filter(function (n) { return n.toLowerCase().indexOf(query) !== -1; })
+        : nurses;
+      const nursesHtml = filteredNurses.length === 0
+        ? '<div class="px-3 py-2.5 text-xs text-slate-400 italic">No nurses added yet (Admin Settings)</div>'
+        : filteredNurses.map(function (nurse) {
+            const isSelected = state.activeUser.name === nurse && state.activeUser.role === "Nurse";
+            return (
+              '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(nurse) + '\', \'Nurse\', \'\')" ' +
+              'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
+              (isSelected ? "bg-indigo-600 text-white font-semibold" : "text-slate-700 hover:bg-indigo-50 hover:text-indigo-800") + '">' +
+              '<span class="truncate">' + escapeHtml(nurse) + "</span>" +
+              (isSelected ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/20">Active</span>' : "") +
+              "</button>"
+            );
+          }).join("");
+
+      container.innerHTML =
+        // Intern Doctor Accordion
+        '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Intern Doctor\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<div class="flex items-center gap-2">' +
+        '<span class="w-2 h-2 rounded-full bg-teal-600"></span>' +
+        '<span class="text-xs font-bold text-slate-800">Intern Doctor</span>' +
+        '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">' + totalInterns + "</span>" +
+        "</div>" +
+        '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500 transition-transform ' + (internExpanded ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />' +
+        "</svg>" +
+        "</button>" +
+        '<div class="' + (internExpanded ? "block" : "hidden") + ' p-2 space-y-1.5 bg-white border-t border-slate-200">' +
+        (internSubgroupsHtml || '<div class="px-3 py-2 text-xs text-slate-400">No matching intern doctors</div>') +
+        "</div>" +
+        "</div>" +
+
+        // Doctor Accordion (By Academic Rank)
+        '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Doctor\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<div class="flex items-center gap-2">' +
+        '<span class="w-2 h-2 rounded-full bg-emerald-600"></span>' +
+        '<span class="text-xs font-bold text-slate-800">Doctor</span>' +
+        '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">' + doctors.length + "</span>" +
+        "</div>" +
+        '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500 transition-transform ' + (doctorExpanded ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />' +
+        "</svg>" +
+        "</button>" +
+        '<div class="' + (doctorExpanded ? "block" : "hidden") + ' p-2 space-y-1.5 bg-white border-t border-slate-200">' +
+        (doctorRanksHtml || '<div class="px-3 py-2 text-xs text-slate-400">No matching doctors</div>') +
+        "</div>" +
+        "</div>" +
+
+        // Nurse Accordion
+        '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Nurse\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<div class="flex items-center gap-2">' +
+        '<span class="w-2 h-2 rounded-full bg-indigo-600"></span>' +
+        '<span class="text-xs font-bold text-slate-800">Nurse</span>' +
+        '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600">' + nurses.length + "</span>" +
+        "</div>" +
+        '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500 transition-transform ' + (nurseExpanded ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />' +
+        "</svg>" +
+        "</button>" +
+        '<div class="' + (nurseExpanded ? "block" : "hidden") + ' p-2 space-y-1 bg-white border-t border-slate-200">' +
+        nursesHtml +
+        "</div>" +
+        "</div>";
+    }
+
+    // =========================================================================
+    // 6. PATIENT CARDS RENDERING & CLINICAL FILTERING
+    // =========================================================================
+    function getLatestVitals(patient) {
+      if (!patient.vitalsLog || patient.vitalsLog.length === 0) return null;
+      return patient.vitalsLog[patient.vitalsLog.length - 1];
+    }
+
+    function hasLowUrineOutput(patient) {
+      const latest = getLatestVitals(patient);
+      if (!latest || latest.uop === "" || latest.uop === null || latest.uop === undefined) return false;
+      const num = parseFloat(latest.uop);
+      const threshold = Number(state.settings.urineThreshold || 30);
+      return !isNaN(num) && num < threshold;
+    }
+
+    function getActiveInfusions(patient) {
+      return (patient.infusions || []).filter(function (inf) { return inf.status === "Active"; });
+    }
+
+    function setStatusFilter(filterName) {
+      state.statusFilter = filterName;
+      ["Active", "LowUOP", "Infusions", "Discharged"].forEach(function (f) {
+        const btn = document.getElementById("filterBtn-" + f);
+        if (!btn) return;
+        if (f === filterName) {
+          btn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white transition";
+        } else {
+          btn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition";
+        }
+      });
+      renderPatientsGrid();
+    }
+
+    function handlePatientSearch(q) {
+      state.searchQuery = q || "";
+      renderPatientsGrid();
+    }
+
+    function renderStatsBar() {
+      const activePatients = state.patients.filter(function (p) { return p.status !== "Discharged"; });
+      const lowUopPatients = activePatients.filter(hasLowUrineOutput);
+      const activeInfusionsCount = activePatients.reduce(function (sum, p) {
+        return sum + getActiveInfusions(p).length;
+      }, 0);
+      const dischargedPatients = state.patients.filter(function (p) { return p.status === "Discharged"; });
+
+      document.getElementById("statActiveCount").textContent = activePatients.length;
+      document.getElementById("statLowUopCount").textContent = lowUopPatients.length;
+      document.getElementById("statThresholdBadge").textContent = "< " + (state.settings.urineThreshold || 30) + " mL/hr";
+      document.getElementById("statActiveInfusionsCount").textContent = activeInfusionsCount;
+      document.getElementById("statDischargedCount").textContent = dischargedPatients.length;
+    }
+
+    function renderPatientsGrid() {
+      const grid = document.getElementById("patientsGrid");
+      const emptyBox = document.getElementById("emptyStateBox");
+      if (!grid || !emptyBox) return;
+
+      const q = (state.searchQuery || "").trim().toLowerCase();
+
+      const filtered = state.patients.filter(function (p) {
+        if (state.statusFilter === "Active" && p.status === "Discharged") return false;
+        if (state.statusFilter === "Discharged" && p.status !== "Discharged") return false;
+        if (state.statusFilter === "LowUOP" && (p.status === "Discharged" || !hasLowUrineOutput(p))) return false;
+        if (state.statusFilter === "Infusions" && (p.status === "Discharged" || getActiveInfusions(p).length === 0)) return false;
+
+        if (q) {
+          const hay = [p.name, p.wardBed, p.diagnosis, p.notes]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        emptyBox.classList.remove("hidden");
+        return;
+      }
+
+      emptyBox.classList.add("hidden");
+
+      grid.innerHTML = filtered.map(function (p) {
+        const latest = getLatestVitals(p);
+        const isLowUop = hasLowUrineOutput(p);
+        const activeInfusions = getActiveInfusions(p);
+        const isDischarged = p.status === "Discharged";
+
+        // Custom fields badges
+        const customFieldBadges = (state.settings.customFields || []).map(function (cf) {
+          const val = p.customFields && p.customFields[cf.id];
+          if (!val) return "";
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700">' +
+            escapeHtml(cf.label) + ": <strong class=\"ml-1\">" + escapeHtml(val) + "</strong></span>";
+        }).filter(Boolean).join(" ");
+
+        // Custom vitals display in snapshot
+        const customVitalsHtml = (latest && latest.custom)
+          ? (state.settings.customVitals || []).map(function (cv) {
+              const val = latest.custom[cv.id];
+              if (val === undefined || val === null || val === "") return "";
+              return '<div class="bg-slate-50 rounded-xl px-2.5 py-1.5 border border-slate-100">' +
+                '<div class="text-[10px] font-semibold text-slate-400 uppercase">' + escapeHtml(cv.name) + "</div>" +
+                '<div class="text-xs font-bold text-slate-800">' + escapeHtml(val) + ' <span class="text-[10px] font-normal text-slate-400">' + escapeHtml(cv.unit || "") + "</span></div>" +
+                "</div>";
+            }).filter(Boolean).join("")
+          : "";
+
+        // Active Infusions pills
+        const infusionsHtml = activeInfusions.length === 0
+          ? '<span class="text-[11px] text-slate-400 italic">No active infusions</span>'
+          : activeInfusions.map(function (inf) {
+              return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">' +
+                '<span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>' +
+                escapeHtml(inf.name) + (inf.rate ? " (" + escapeHtml(inf.rate) + ")" : "") +
+                "</span>";
+            }).join(" ");
+
+        return (
+          '<article class="bg-white rounded-2xl border ' + (isLowUop && !isDischarged ? "border-rose-300 ring-2 ring-rose-100" : "border-slate-200") + ' shadow-xs flex flex-col justify-between overflow-hidden">' +
+          '<div class="p-4 space-y-3.5">' +
+            // Top Row: Ward/Bed + Status
+            '<div class="flex items-start justify-between gap-2">' +
+              '<div>' +
+                '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
+                  '<span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200">' + escapeHtml(p.wardBed) + "</span>" +
+                  (p.age ? '<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-600">' + escapeHtml(p.age) + " yrs</span>" : "") +
+                  (isLowUop && !isDischarged ? '<span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-rose-600 text-white animate-pulse">LOW UOP ALERT</span>' : "") +
+                "</div>" +
+                '<h3 class="text-base font-extrabold text-slate-900 leading-snug">' + escapeHtml(p.name) + "</h3>" +
+                '<p class="text-xs font-semibold text-teal-700 mt-0.5">' + escapeHtml(p.diagnosis) + "</p>" +
+              "</div>" +
+              '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ' + (isDischarged ? "bg-slate-200 text-slate-700" : "bg-emerald-50 text-emerald-700 border border-emerald-200") + '">' +
+                escapeHtml(p.status || "Active") +
+              "</span>" +
+            "</div>" +
+
+            // Custom Patient Fields
+            (customFieldBadges ? '<div class="flex flex-wrap gap-1.5">' + customFieldBadges + "</div>" : "") +
+
+            // Latest Vitals Snapshot
+            '<div class="space-y-1.5">' +
+              '<div class="flex items-center justify-between">' +
+                '<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Latest Vitals &amp; UOP</span>' +
+                (latest ? '<span class="text-[10px] text-slate-400">' + formatDateTime(latest.timestamp) + "</span>" : "") +
+              "</div>" +
+              (latest
+                ? '<div class="grid grid-cols-4 gap-1.5">' +
+                    '<div class="bg-slate-50 rounded-xl px-2 py-1.5 border border-slate-100">' +
+                      '<div class="text-[10px] font-semibold text-slate-400">BP</div>' +
+                      '<div class="text-xs font-bold text-slate-800">' + escapeHtml(latest.bp || "-") + "</div>" +
+                    "</div>" +
+                    '<div class="bg-slate-50 rounded-xl px-2 py-1.5 border border-slate-100">' +
+                      '<div class="text-[10px] font-semibold text-slate-400">HR</div>' +
+                      '<div class="text-xs font-bold text-slate-800">' + (latest.hr ? escapeHtml(latest.hr) + " <span class=\"text-[10px] font-normal\">bpm</span>" : "-") + "</div>" +
+                    "</div>" +
+                    '<div class="bg-slate-50 rounded-xl px-2 py-1.5 border border-slate-100">' +
+                      '<div class="text-[10px] font-semibold text-slate-400">Temp</div>' +
+                      '<div class="text-xs font-bold text-slate-800">' + (latest.temp ? escapeHtml(latest.temp) + "&deg;C" : "-") + "</div>" +
+                    "</div>" +
+                    '<div class="rounded-xl px-2 py-1.5 border ' + (isLowUop ? "bg-rose-50 border-rose-300" : "bg-slate-50 border-slate-100") + '">' +
+                      '<div class="text-[10px] font-semibold ' + (isLowUop ? "text-rose-700" : "text-slate-400") + '">UOP</div>' +
+                      '<div class="text-xs font-extrabold ' + (isLowUop ? "text-rose-700" : "text-slate-800") + '">' + (latest.uop !== "" && latest.uop !== undefined ? escapeHtml(latest.uop) + " <span class=\"text-[10px] font-normal\">mL/h</span>" : "-") + "</div>" +
+                    "</div>" +
+                  "</div>" +
+                  (customVitalsHtml ? '<div class="grid grid-cols-2 gap-1.5 pt-1">' + customVitalsHtml + "</div>" : "")
+                : '<div class="text-xs text-slate-400 italic bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">No vitals recorded yet</div>') +
+            "</div>" +
+
+            // Infusions / Other Section
+            '<div class="space-y-1.5">' +
+              '<div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Active Infusions / Other</div>' +
+              '<div class="flex flex-wrap gap-1.5">' + infusionsHtml + "</div>" +
+            "</div>" +
+
+            // Attribution Footer
+            '<div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">' +
+              '<span class="truncate">By: <strong class="text-slate-700">' + escapeHtml(p.updatedBy || p.admittedBy || ADMIN_NAME) + "</strong></span>" +
+              '<span class="shrink-0 ml-2">' + formatDateTime(p.updatedAt || p.admittedAt) + "</span>" +
+            "</div>" +
+          "</div>" +
+
+          // Card Action Buttons
+          '<div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-1.5">' +
+            '<button type="button" onclick="openVitalsModal(\'' + escapeAttr(p.id) + '\')" class="px-2.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold transition text-center">+ Vitals</button>' +
+            '<button type="button" onclick="openInfusionsModal(\'' + escapeAttr(p.id) + '\')" class="px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition text-center">+ Infusions</button>' +
+            '<button type="button" onclick="openHistoryModal(\'' + escapeAttr(p.id) + '\')" class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition text-center">Details</button>' +
+            '<button type="button" onclick="togglePatientDischarge(\'' + escapeAttr(p.id) + '\')" class="px-2.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold transition text-center">' +
+              (isDischarged ? "Re-admit" : "Discharge") +
+            "</button>" +
+          "</div>" +
+          "</article>"
+        );
+      }).join("");
+    }
+
+    // =========================================================================
+    // 7. PATIENT ADMIT / EDIT / DISCHARGE HANDLERS
+    // =========================================================================
+    function openPatientModal(patientId) {
+      const form = document.getElementById("patientForm");
+      form.reset();
+      document.getElementById("editPatientId").value = patientId || "";
+
+      const existing = patientId ? state.patients.find(function (p) { return p.id === patientId; }) : null;
+      document.getElementById("patientFormModalTitle").textContent = existing ? "Edit Patient Details" : "Admit New Patient";
+
+      // Render dynamic custom patient fields
+      const customContainer = document.getElementById("dynamicPatientCustomFields");
+      customContainer.innerHTML = (state.settings.customFields || []).map(function (cf) {
+        const val = existing && existing.customFields ? (existing.customFields[cf.id] || "") : "";
+        return (
+          "<div>" +
+          '<label class="block text-xs font-semibold text-slate-700 mb-1">' + escapeHtml(cf.label) + "</label>" +
+          '<input type="text" data-custom-field-id="' + escapeAttr(cf.id) + '" value="' + escapeAttr(val) + '" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+          "</div>"
+        );
+      }).join("");
+
+      if (existing) {
+        document.getElementById("patientNameInput").value = existing.name || "";
+        document.getElementById("patientWardBedInput").value = existing.wardBed || "";
+        document.getElementById("patientAgeInput").value = existing.age || "";
+        document.getElementById("patientDiagnosisInput").value = existing.diagnosis || "";
+        document.getElementById("patientNotesInput").value = existing.notes || "";
+      }
+
+      openModal("patientFormModal");
+    }
+
+    async function handleSavePatient(e) {
+      e.preventDefault();
+      const editId = document.getElementById("editPatientId").value;
+      const name = document.getElementById("patientNameInput").value.trim();
+      const wardBed = document.getElementById("patientWardBedInput").value.trim();
+      const age = document.getElementById("patientAgeInput").value.trim();
+      const diagnosis = document.getElementById("patientDiagnosisInput").value.trim();
+      const notes = document.getElementById("patientNotesInput").value.trim();
+
+      const customFields = {};
+      document.querySelectorAll("[data-custom-field-id]").forEach(function (inp) {
+        customFields[inp.getAttribute("data-custom-field-id")] = inp.value.trim();
+      });
+
+      const nowIso = new Date().toISOString();
+      const staffStr = formatUserAttribution(state.activeUser);
+
+      let targetPatient;
+      if (editId) {
+        const idx = state.patients.findIndex(function (p) { return p.id === editId; });
+        if (idx !== -1) {
+          targetPatient = Object.assign({}, state.patients[idx], {
+            name: name,
+            wardBed: wardBed,
+            age: age,
+            diagnosis: diagnosis,
+            notes: notes,
+            customFields: customFields,
+            updatedAt: nowIso,
+            updatedBy: staffStr
+          });
+          state.patients[idx] = targetPatient;
+        }
+      } else {
+        targetPatient = {
+          id: generateId("pt"),
+          name: name,
+          wardBed: wardBed,
+          age: age,
+          diagnosis: diagnosis,
+          notes: notes,
+          customFields: customFields,
+          status: "Active",
+          admittedAt: nowIso,
+          admittedBy: staffStr,
+          updatedAt: nowIso,
+          updatedBy: staffStr,
+          vitalsLog: [],
+          infusions: []
+        };
+        state.patients.unshift(targetPatient);
+      }
+
+      closeModal("patientFormModal");
+      renderAll();
+      if (targetPatient) {
+        await persistPatientToCloud(targetPatient);
+      }
+      showToast(editId ? "Patient updated" : "Patient admitted to ward", "success");
+    }
+
+    async function togglePatientDischarge(patientId) {
+      const idx = state.patients.findIndex(function (p) { return p.id === patientId; });
+      if (idx === -1) return;
+
+      const current = state.patients[idx];
+      const nextStatus = current.status === "Discharged" ? "Active" : "Discharged";
+      const updated = Object.assign({}, current, {
+        status: nextStatus,
+        updatedAt: new Date().toISOString(),
+        updatedBy: formatUserAttribution(state.activeUser)
+      });
+      state.patients[idx] = updated;
+      renderAll();
+      await persistPatientToCloud(updated);
+      showToast("Patient marked as " + nextStatus, "info");
+    }
+
+    // =========================================================================
+    // 8. VITALS & URINE OUTPUT LOGGING
+    // =========================================================================
+    function openVitalsModal(patientId) {
+      const patient = state.patients.find(function (p) { return p.id === patientId; });
+      if (!patient) return;
+
+      document.getElementById("vitalsForm").reset();
+      document.getElementById("vitalsPatientId").value = patient.id;
+      document.getElementById("vitalsModalSubtitle").textContent = patient.name + " (" + patient.wardBed + ")";
+      document.getElementById("vitalRecorderPreview").textContent = formatUserAttribution(state.activeUser);
+
+      const customContainer = document.getElementById("dynamicCustomVitalsInputs");
+      customContainer.innerHTML = (state.settings.customVitals || []).map(function (cv) {
+        return (
+          "<div>" +
+          '<label class="block text-xs font-semibold text-slate-700 mb-1">' + escapeHtml(cv.name) + (cv.unit ? " (" + escapeHtml(cv.unit) + ")" : "") + "</label>" +
+          '<input type="text" data-custom-vital-id="' + escapeAttr(cv.id) + '" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />' +
+          "</div>"
+        );
+      }).join("");
+
+      openModal("vitalsModal");
+    }
+
+    async function handleSaveVitals(e) {
+      e.preventDefault();
+      const patientId = document.getElementById("vitalsPatientId").value;
+      const idx = state.patients.findIndex(function (p) { return p.id === patientId; });
+      if (idx === -1) return;
+
+      const bp = document.getElementById("vitalBpInput").value.trim();
+      const hr = document.getElementById("vitalHrInput").value.trim();
+      const temp = document.getElementById("vitalTempInput").value.trim();
+      const uop = document.getElementById("vitalUopInput").value.trim();
+      const note = document.getElementById("vitalNoteInput").value.trim();
+
+      const customValues = {};
+      document.querySelectorAll("[data-custom-vital-id]").forEach(function (inp) {
+        if (inp.value.trim() !== "") {
+          customValues[inp.getAttribute("data-custom-vital-id")] = inp.value.trim();
+        }
+      });
+
+      const nowIso = new Date().toISOString();
+      const staffStr = formatUserAttribution(state.activeUser);
+
+      const entry = {
+        id: generateId("vit"),
+        bp: bp,
+        hr: hr,
+        temp: temp,
+        uop: uop,
+        note: note,
+        custom: customValues,
+        timestamp: nowIso,
+        recordedBy: staffStr
+      };
+
+      const patient = state.patients[idx];
+      const nextVitals = (patient.vitalsLog || []).concat([entry]);
+      const updated = Object.assign({}, patient, {
+        vitalsLog: nextVitals,
+        updatedAt: nowIso,
+        updatedBy: staffStr
+      });
+
+      state.patients[idx] = updated;
+      closeModal("vitalsModal");
+      renderAll();
+      await persistPatientToCloud(updated);
+      showToast("Vital signs logged", "success");
+    }
+
+    // =========================================================================
+    // 9. INFUSIONS & MEDICATIONS ('OTHER')
+    // =========================================================================
+    function openInfusionsModal(patientId) {
+      const patient = state.patients.find(function (p) { return p.id === patientId; });
+      if (!patient) return;
+
+      document.getElementById("infusionsPatientId").value = patient.id;
+      document.getElementById("infusionsModalSubtitle").textContent = patient.name + " (" + patient.wardBed + ")";
+      document.getElementById("infusionNameInput").value = "";
+      document.getElementById("infusionRateInput").value = "";
+      renderPatientInfusionsList(patient);
+      openModal("infusionsModal");
+    }
+
+    function renderPatientInfusionsList(patient) {
+      const listEl = document.getElementById("patientInfusionsList");
+      const items = patient.infusions || [];
+      if (items.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-400 italic py-2">No infusions or medications recorded for this patient yet.</p>';
+        return;
+      }
+
+      listEl.innerHTML = items.slice().reverse().map(function (inf) {
+        const isActive = inf.status === "Active";
+        return (
+          '<div class="p-3 rounded-xl border ' + (isActive ? "bg-white border-indigo-200" : "bg-slate-50 border-slate-200") + ' flex items-center justify-between gap-3">' +
+            '<div class="min-w-0">' +
+              '<div class="flex items-center gap-2">' +
+                '<span class="text-xs sm:text-sm font-bold text-slate-900 truncate">' + escapeHtml(inf.name) + "</span>" +
+                '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (isActive ? "bg-indigo-100 text-indigo-800" : "bg-slate-200 text-slate-600") + '">' +
+                  escapeHtml(inf.status) +
+                "</span>" +
+              "</div>" +
+              (inf.rate ? '<div class="text-xs text-slate-600 mt-0.5">' + escapeHtml(inf.rate) + "</div>" : "") +
+              '<div class="text-[11px] text-slate-400 mt-1">' +
+                "Started by " + escapeHtml(inf.startedBy) + " • " + formatDateTime(inf.startedAt) +
+                (inf.stoppedAt ? "<br/>Stopped by " + escapeHtml(inf.stoppedBy) + " • " + formatDateTime(inf.stoppedAt) : "") +
+              "</div>" +
+            "</div>" +
+            '<button type="button" onclick="toggleInfusionStatus(\'' + escapeAttr(patient.id) + '\', \'' + escapeAttr(inf.id) + '\')" ' +
+            'class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 ' + (isActive ? "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200" : "bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200") + '">' +
+              (isActive ? "Stop" : "Restart") +
+            "</button>" +
+          "</div>"
+        );
+      }).join("");
+    }
+
+    async function handleAddInfusion(e) {
+      e.preventDefault();
+      const patientId = document.getElementById("infusionsPatientId").value;
+      const idx = state.patients.findIndex(function (p) { return p.id === patientId; });
+      if (idx === -1) return;
+
+      const name = document.getElementById("infusionNameInput").value.trim();
+      const rate = document.getElementById("infusionRateInput").value.trim();
+      if (!name) return;
+
+      const nowIso = new Date().toISOString();
+      const staffStr = formatUserAttribution(state.activeUser);
+
+      const newInf = {
+        id: generateId("inf"),
+        name: name,
+        rate: rate,
+        status: "Active",
+        startedAt: nowIso,
+        startedBy: staffStr,
+        stoppedAt: null,
+        stoppedBy: null
+      };
+
+      const patient = state.patients[idx];
+      const updated = Object.assign({}, patient, {
+        infusions: (patient.infusions || []).concat([newInf]),
+        updatedAt: nowIso,
+        updatedBy: staffStr
+      });
+
+      state.patients[idx] = updated;
+      document.getElementById("infusionNameInput").value = "";
+      document.getElementById("infusionRateInput").value = "";
+      renderPatientInfusionsList(updated);
+      renderAll();
+      await persistPatientToCloud(updated);
+      showToast("Infusion / order started", "success");
+    }
+
+    async function toggleInfusionStatus(patientId, infusionId) {
+      const idx = state.patients.findIndex(function (p) { return p.id === patientId; });
+      if (idx === -1) return;
+
+      const nowIso = new Date().toISOString();
+      const staffStr = formatUserAttribution(state.activeUser);
+      const patient = state.patients[idx];
+
+      const nextInfusions = (patient.infusions || []).map(function (inf) {
+        if (inf.id !== infusionId) return inf;
+        if (inf.status === "Active") {
+          return Object.assign({}, inf, { status: "Stopped", stoppedAt: nowIso, stoppedBy: staffStr });
+        } else {
+          return Object.assign({}, inf, { status: "Active", startedAt: nowIso, startedBy: staffStr, stoppedAt: null, stoppedBy: null });
+        }
+      });
+
+      const updated = Object.assign({}, patient, {
+        infusions: nextInfusions,
+        updatedAt: nowIso,
+        updatedBy: staffStr
+      });
+
+      state.patients[idx] = updated;
+      renderPatientInfusionsList(updated);
+      renderAll();
+      await persistPatientToCloud(updated);
+      showToast("Infusion status updated", "info");
+    }
+
+    // =========================================================================
+    // 10. FULL CLINICAL TIMELINE & DETAILS MODAL
+    // =========================================================================
+    function openHistoryModal(patientId) {
+      const p = state.patients.find(function (item) { return item.id === patientId; });
+      if (!p) return;
+
+      document.getElementById("historyModalTitle").textContent = p.name + " • " + p.wardBed;
+      document.getElementById("historyModalSubtitle").textContent = p.diagnosis + " • Admitted by " + (p.admittedBy || ADMIN_NAME);
+      document.getElementById("historyEditPatientBtn").onclick = function () {
+        closeModal("historyModal");
+        openPatientModal(p.id);
+      };
+
+      const body = document.getElementById("historyModalBody");
+      const vitals = (p.vitalsLog || []).slice().reverse();
+      const infusions = (p.infusions || []).slice().reverse();
+
+      const customFieldsHtml = (state.settings.customFields || []).map(function (cf) {
+        const val = p.customFields && p.customFields[cf.id];
+        if (!val) return "";
+        return '<div class="bg-slate-50 px-3 py-2 rounded-xl border border-slate-100"><span class="text-[11px] text-slate-400 block">' + escapeHtml(cf.label) + '</span><strong class="text-xs text-slate-800">' + escapeHtml(val) + "</strong></div>";
+      }).filter(Boolean).join("");
+
+      const vitalsHtml = vitals.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No vital signs recorded yet.</p>'
+        : vitals.map(function (v) {
+            const customPairs = (state.settings.customVitals || []).map(function (cv) {
+              const val = v.custom && v.custom[cv.id];
+              return val ? escapeHtml(cv.name) + ": " + escapeHtml(val) + " " + escapeHtml(cv.unit || "") : "";
+            }).filter(Boolean).join(" • ");
+
+            return (
+              '<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1">' +
+                '<div class="flex items-center justify-between text-[11px] text-slate-500">' +
+                  "<strong>" + escapeHtml(v.recordedBy) + "</strong>" +
+                  "<span>" + formatDateTime(v.timestamp) + "</span>" +
+                "</div>" +
+                '<div class="text-xs font-semibold text-slate-800">' +
+                  "BP: " + escapeHtml(v.bp || "-") + " | HR: " + escapeHtml(v.hr || "-") + " | Temp: " + escapeHtml(v.temp || "-") + " | UOP: " + escapeHtml(v.uop || "-") + " mL/hr" +
+                "</div>" +
+                (customPairs ? '<div class="text-[11px] text-teal-700 font-medium">' + customPairs + "</div>" : "") +
+                (v.note ? '<div class="text-xs text-slate-600 italic">"' + escapeHtml(v.note) + '"</div>' : "") +
+              "</div>"
+            );
+          }).join("");
+
+      const infusionsHtml = infusions.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No infusions or medications logged.</p>'
+        : infusions.map(function (inf) {
+            return (
+              '<div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">' +
+                "<div>" +
+                  '<div class="text-xs font-bold text-slate-900">' + escapeHtml(inf.name) + (inf.rate ? " — " + escapeHtml(inf.rate) : "") + "</div>" +
+                  '<div class="text-[11px] text-slate-500">Started: ' + formatDateTime(inf.startedAt) + " (" + escapeHtml(inf.startedBy) + ")</div>" +
+                "</div>" +
+                '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (inf.status === "Active" ? "bg-indigo-100 text-indigo-800" : "bg-slate-200 text-slate-600") + '">' +
+                  escapeHtml(inf.status) +
+                "</span>" +
+              "</div>"
+            );
+          }).join("");
+
+      body.innerHTML =
+        (p.notes ? '<div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs text-amber-950"><strong>Clinical Notes:</strong> ' + escapeHtml(p.notes) + "</div>" : "") +
+        (customFieldsHtml ? '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' + customFieldsHtml + "</div>" : "") +
+        '<div class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-teal-800">Vitals &amp; Urine Output History (' + vitals.length + ")</h4>" + vitalsHtml + "</div>" +
+        '<div class="space-y-2"><h4 class="text-xs font-bold uppercase tracking-wider text-indigo-800">Infusions &amp; Orders Log (' + infusions.length + ")</h4>" + infusionsHtml + "</div>";
+
+      openModal("historyModal");
+    }
+
+    // =========================================================================
+    // 11. ADMIN SETTINGS (PIN: 200484)
+    // =========================================================================
+    function openAdminGate() {
+      if (state.isAdminUnlocked) {
+        openAdminSettingsModal();
+        return;
+      }
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminPinError").classList.add("hidden");
+      openModal("adminPinModal");
+      setTimeout(function () {
+        document.getElementById("adminPinInput").focus();
+      }, 100);
+    }
+
+    function verifyAdminPin() {
+      const pin = document.getElementById("adminPinInput").value.trim();
+      if (pin === ADMIN_PIN) {
+        state.isAdminUnlocked = true;
+        closeModal("adminPinModal");
+        openAdminSettingsModal();
+        showToast("Admin Settings unlocked", "success");
+      } else {
+        document.getElementById("adminPinError").classList.remove("hidden");
+      }
+    }
+
+    function openAdminSettingsModal() {
+      renderAdminSettingsUI();
+      openModal("adminSettingsModal");
+    }
+
+    function switchAdminTab(tabName) {
+      ["staff", "vitals", "fields", "backup"].forEach(function (t) {
+        const panel = document.getElementById("adminTab-" + t);
+        const btn = document.getElementById("adminTabBtn-" + t);
+        if (t === tabName) {
+          panel.classList.remove("hidden");
+          btn.className = "px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-teal-600 text-teal-700 bg-teal-50/60";
+        } else {
+          panel.classList.add("hidden");
+          btn.className = "px-3.5 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-800";
+        }
+      });
+    }
+
+    function toggleAdminStaffSubfields() {
+      const role = document.getElementById("newStaffRole").value;
+      const rankWrap = document.getElementById("newStaffRankWrapper");
+      const subWrap = document.getElementById("newStaffSubgroupWrapper");
+
+      if (role === "Doctor") {
+        rankWrap.classList.remove("hidden");
+        subWrap.classList.add("hidden");
+      } else if (role === "Intern Doctor") {
+        rankWrap.classList.add("hidden");
+        subWrap.classList.remove("hidden");
+      } else {
+        rankWrap.classList.add("hidden");
+        subWrap.classList.add("hidden");
+      }
+    }
+
+    async function handleAddStaff() {
+      const role = document.getElementById("newStaffRole").value;
+      const rank = document.getElementById("newStaffRank").value;
+      const subgroup = document.getElementById("newStaffSubgroup").value;
+      const nameInput = document.getElementById("newStaffName");
+      const name = nameInput.value.trim();
+
+      if (!name) {
+        showToast("Please enter a staff member name", "error");
+        return;
+      }
+
+      if (role === "Doctor") {
+        const normalized = (state.settings.doctors || []).map(normalizeDoctorEntry);
+        if (!normalized.some(function (d) { return d.name.toLowerCase() === name.toLowerCase() && d.rank === rank; })) {
+          normalized.push({ name: name, rank: rank });
+          state.settings.doctors = normalized;
+        }
+      } else if (role === "Nurse") {
+        if (state.settings.nurses.indexOf(name) === -1) {
+          state.settings.nurses.push(name);
+        }
+      } else if (role === "Intern Doctor") {
+        state.settings.extraInterns.push({ name: name, subgroup: subgroup });
+      }
+
+      nameInput.value = "";
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderUserAccordion();
+      showToast("Added " + name, "success");
+    }
+
+    async function removeStaffMember(role, index) {
+      if (role === "Doctor") {
+        state.settings.doctors.splice(index, 1);
+      } else if (role === "Nurse") {
+        state.settings.nurses.splice(index, 1);
+      } else if (role === "Intern Doctor") {
+        state.settings.extraInterns.splice(index, 1);
+      }
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderUserAccordion();
+      showToast("Staff member removed", "info");
+    }
+
+    async function handleSaveUrineThreshold() {
+      const val = parseInt(document.getElementById("adminUrineThresholdInput").value, 10);
+      if (isNaN(val) || val < 1) {
+        showToast("Enter a valid threshold in mL/hr", "error");
+        return;
+      }
+      state.settings.urineThreshold = val;
+      await persistSettingsToCloud();
+      renderAll();
+      showToast("Urine output alert threshold updated to < " + val + " mL/hr", "success");
+    }
+
+    async function handleAddCustomVital() {
+      const nameEl = document.getElementById("newCustomVitalName");
+      const unitEl = document.getElementById("newCustomVitalUnit");
+      const name = nameEl.value.trim();
+      const unit = unitEl.value.trim();
+      if (!name) {
+        showToast("Enter a vital parameter name", "error");
+        return;
+      }
+      state.settings.customVitals.push({ id: generateId("vitparam"), name: name, unit: unit });
+      nameEl.value = "";
+      unitEl.value = "";
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderAll();
+      showToast("Added custom vital: " + name, "success");
+    }
+
+    async function removeCustomVital(idx) {
+      state.settings.customVitals.splice(idx, 1);
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderAll();
+      showToast("Custom vital removed", "info");
+    }
+
+    async function handleAddCustomField() {
+      const labelEl = document.getElementById("newCustomFieldLabel");
+      const label = labelEl.value.trim();
+      if (!label) {
+        showToast("Enter a patient field label", "error");
+        return;
+      }
+      state.settings.customFields.push({ id: generateId("fld"), label: label });
+      labelEl.value = "";
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderAll();
+      showToast("Added patient field: " + label, "success");
+    }
+
+    async function removeCustomField(idx) {
+      state.settings.customFields.splice(idx, 1);
+      await persistSettingsToCloud();
+      renderAdminSettingsUI();
+      renderAll();
+      showToast("Custom field removed", "info");
+    }
+
+    function renderAdminSettingsUI() {
+      const normalizedDoctors = (state.settings.doctors || []).map(normalizeDoctorEntry);
+      document.getElementById("adminDoctorsCount").textContent = normalizedDoctors.length;
+      document.getElementById("adminNursesCount").textContent = state.settings.nurses.length;
+
+      const docList = document.getElementById("adminDoctorsList");
+      if (normalizedDoctors.length === 0) {
+        docList.innerHTML = '<p class="text-xs text-slate-400 italic">No doctors added yet across academic ranks.</p>';
+      } else {
+        docList.innerHTML = DOCTOR_RANKS.map(function (rankObj) {
+          const matching = normalizedDoctors
+            .map(function (doc, idx) { return { name: doc.name, rank: doc.rank, idx: idx }; })
+            .filter(function (d) { return d.rank === rankObj.id; });
+          if (matching.length === 0) return "";
+          return (
+            '<div class="border border-slate-100 rounded-lg p-2 bg-slate-50/70">' +
+              '<div class="text-[11px] font-bold text-teal-800 mb-1">' + escapeHtml(rankObj.label) + " (" + escapeHtml(rankObj.ar) + ")</div>" +
+              '<div class="space-y-1">' +
+                matching.map(function (d) {
+                  return (
+                    '<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white border border-slate-100">' +
+                      '<span class="text-xs font-medium text-slate-800">' + escapeHtml(d.name) + "</span>" +
+                      '<button type="button" onclick="removeStaffMember(\'Doctor\', ' + d.idx + ')" class="text-xs text-rose-600 hover:underline">Remove</button>' +
+                    "</div>"
+                  );
+                }).join("") +
+              "</div>" +
+            "</div>"
+          );
+        }).join("");
+      }
+
+      const nurseList = document.getElementById("adminNursesList");
+      nurseList.innerHTML = state.settings.nurses.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No nurses added yet.</p>'
+        : state.settings.nurses.map(function (n, idx) {
+            return (
+              '<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100">' +
+                '<span class="text-xs font-medium text-slate-800">' + escapeHtml(n) + "</span>" +
+                '<button type="button" onclick="removeStaffMember(\'Nurse\', ' + idx + ')" class="text-xs text-rose-600 hover:underline">Remove</button>' +
+              "</div>"
+            );
+          }).join("");
+
+      const extraList = document.getElementById("adminExtraInternsList");
+      extraList.innerHTML = state.settings.extraInterns.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No extra intern doctors added beyond the 89 preloaded members.</p>'
+        : state.settings.extraInterns.map(function (item, idx) {
+            return (
+              '<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100">' +
+                '<span class="text-xs font-medium text-slate-800">' + escapeHtml(item.name) + ' <span class="text-slate-400">(' + escapeHtml(item.subgroup) + ")</span></span>" +
+                '<button type="button" onclick="removeStaffMember(\'Intern Doctor\', ' + idx + ')" class="text-xs text-rose-600 hover:underline">Remove</button>' +
+              "</div>"
+            );
+          }).join("");
+
+      document.getElementById("adminUrineThresholdInput").value = state.settings.urineThreshold || 30;
+      const customVitalsList = document.getElementById("adminCustomVitalsList");
+      customVitalsList.innerHTML = state.settings.customVitals.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No custom vital parameters configured.</p>'
+        : state.settings.customVitals.map(function (v, idx) {
+            return (
+              '<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">' +
+                '<span class="text-xs font-semibold text-slate-800">' + escapeHtml(v.name) + ' <span class="text-slate-400 font-normal">(' + escapeHtml(v.unit || "unitless") + ")</span></span>" +
+                '<button type="button" onclick="removeCustomVital(' + idx + ')" class="text-xs text-rose-600 hover:underline">Delete</button>' +
+              "</div>"
+            );
+          }).join("");
+
+      const customFieldsList = document.getElementById("adminCustomFieldsList");
+      customFieldsList.innerHTML = state.settings.customFields.length === 0
+        ? '<p class="text-xs text-slate-400 italic">No custom patient fields configured.</p>'
+        : state.settings.customFields.map(function (f, idx) {
+            return (
+              '<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">' +
+                '<span class="text-xs font-semibold text-slate-800">' + escapeHtml(f.label) + "</span>" +
+                '<button type="button" onclick="removeCustomField(' + idx + ')" class="text-xs text-rose-600 hover:underline">Delete</button>' +
+              "</div>"
+            );
+          }).join("");
+    }
+
+    function exportWardJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        exportedBy: formatUserAttribution(state.activeUser),
+        settings: state.settings,
+        patients: state.patients
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "obgyn-ward-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Ward JSON backup downloaded", "success");
+    }
+
+    async function seedSamplePatientsIfEmpty(forceSeed) {
+      if (!forceSeed && state.patients.length > 0) return;
+      const nowIso = new Date().toISOString();
+      const demo = [
+        {
+          id: generateId("pt"),
+          name: "Case #201 (M.A.)",
+          wardBed: "Ward 1 - Bed 3",
+          age: "29",
+          diagnosis: "Severe Pre-eclampsia (36 wks)",
+          notes: "Monitor BP q1h, strict hourly urine output via Foley catheter, MgSO4 protocol active.",
+          customFields: { gravida_para: "G2 P1", blood_group: "O+" },
+          status: "Active",
+          admittedAt: nowIso,
+          admittedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+          updatedAt: nowIso,
+          updatedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+          vitalsLog: [
+            {
+              id: generateId("vit"),
+              bp: "155/100",
+              hr: "92",
+              temp: "37.1",
+              uop: "25",
+              note: "Oliguria noted; resident notified",
+              custom: { fhr: "142", rbs: "105" },
+              timestamp: nowIso,
+              recordedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)"
+            }
+          ],
+          infusions: [
+            {
+              id: generateId("inf"),
+              name: "MgSO4 Maintenance",
+              rate: "1 g/hr IV infusion",
+              status: "Active",
+              startedAt: nowIso,
+              startedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+              stoppedAt: null,
+              stoppedBy: null
+            }
+          ]
+        },
+        {
+          id: generateId("pt"),
+          name: "Case #204 (S.H.)",
+          wardBed: "Ward 2 - Bed 1",
+          age: "33",
+          diagnosis: "Post-Emergency CS (Day 1)",
+          notes: "Stable post-op recovery, ambulating, tolerating oral fluids.",
+          customFields: { gravida_para: "G3 P3", blood_group: "A+" },
+          status: "Active",
+          admittedAt: nowIso,
+          admittedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+          updatedAt: nowIso,
+          updatedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+          vitalsLog: [
+            {
+              id: generateId("vit"),
+              bp: "118/76",
+              hr: "80",
+              temp: "36.9",
+              uop: "65",
+              note: "Well contracted uterus, minimal lochia",
+              custom: { rbs: "98" },
+              timestamp: nowIso,
+              recordedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)"
+            }
+          ],
+          infusions: [
+            {
+              id: generateId("inf"),
+              name: "Ringer Lactate + Oxytocin 20 IU",
+              rate: "100 mL/hr",
+              status: "Active",
+              startedAt: nowIso,
+              startedBy: ADMIN_NAME + " (Intern Doctor - Subgroup A)",
+              stoppedAt: null,
+              stoppedBy: null
+            }
+          ]
+        }
+      ];
+
+      state.patients = demo;
+      saveLocalFallback();
+      renderAll();
+      for (let i = 0; i < demo.length; i++) {
+        await persistPatientToCloud(demo[i]);
+      }
+      if (forceSeed) {
+        showToast("Demo OB/GYN cases loaded", "success");
+      }
+    }
+
+    // =========================================================================
+    // 12. MODAL & OUTSIDE-CLICK HELPERS + APP BOOTSTRAP
+    // =========================================================================
+    function openModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.remove("hidden");
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add("hidden");
+    }
+
+    function renderAll() {
+      renderActiveUserBadge();
+      renderStatsBar();
+      renderPatientsGrid();
+      if (state.userDropdownOpen) {
+        renderUserAccordion();
+      }
+    }
+
+    // Close Active User dropdown when clicking outside
+    document.addEventListener("click", function (e) {
+      const wrapper = document.getElementById("userDropdownWrapper");
+      if (wrapper && !wrapper.contains(e.target) && state.userDropdownOpen) {
+        toggleUserDropdown(false);
+      }
+    });
+
+    // Immediate UI initialization on DOMContentLoaded (never blocked by network)
+    document.addEventListener("DOMContentLoaded", function () {
+      loadLocalFallback();
+      if (state.patients.length === 0) {
+        seedSamplePatientsIfEmpty(false);
+      } else {
+        renderAll();
+      }
+      // Connect Firebase Firestore asynchronously in the background
+      initFirebaseRealtime();
+    });
+  </script>
+</body>
+</html>
