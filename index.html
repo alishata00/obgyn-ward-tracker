@@ -89,7 +89,7 @@
                 <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">OB/GYN Inpatient Ward Tracker</h1>
                 <span id="syncStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
                   <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                  <span id="syncStatusText">Initializing Sync...</span>
+                  <span id="syncStatusText">Local / Cloud Ready</span>
                 </span>
               </div>
               <p class="text-xs text-slate-500">Multi-Vital Alerts, Trend Charts, Flow Sheets &amp; Custom Handover Print</p>
@@ -99,7 +99,7 @@
 
         <!-- Right Controls: Active User Accordion + Custom Print + Admin + Admit Patient -->
         <div class="flex flex-wrap items-center gap-2">
-          <!-- Collapsible Accordion Active User Selector -->
+          <!-- Collapsible Accordion Active User Selector (Stays open during category/subgroup navigation) -->
           <div id="userDropdownWrapper" class="relative flex-1 sm:flex-initial min-w-[230px] sm:min-w-[280px]">
             <button
               type="button"
@@ -120,18 +120,19 @@
             <!-- Dropdown Accordion Panel -->
             <div
               id="userDropdownMenu"
+              onclick="event.stopPropagation()"
               class="hidden absolute right-0 sm:left-0 mt-2 w-[92vw] sm:w-[380px] max-w-[400px] bg-white rounded-2xl shadow-2xl border border-slate-200 z-40 overflow-hidden"
             >
               <div class="p-3 bg-slate-50 border-b border-slate-200 space-y-2">
                 <div class="flex items-center justify-between">
                   <span class="text-xs font-bold text-slate-700">Select Staff Role &amp; Name</span>
-                  <span class="text-[11px] text-slate-400">Click category to expand</span>
+                  <span class="text-[11px] text-slate-400">Expand groups • Pick name to close</span>
                 </div>
                 <input
                   type="text"
                   id="userSearchInput"
                   oninput="handleUserSearch(this.value)"
-                  placeholder="Search intern, doctor rank, or nurse..."
+                  placeholder="Search intern, subgroup, doctor rank, or nurse..."
                   class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
@@ -194,7 +195,7 @@
           <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping"></span>
           <h2 class="text-xs sm:text-sm font-extrabold text-rose-900 uppercase tracking-wide">Active Vital Signs Alerts</h2>
         </div>
-        <span class="text-[11px] font-semibold text-rose-700">Click any alert chip to open patient trend &amp; flow sheet</span>
+        <span class="text-[11px] font-semibold text-rose-700">Click any alert chip to inspect patient trend chart &amp; flow sheet</span>
       </div>
       <div id="globalVitalAlertsList" class="flex flex-wrap gap-2"></div>
     </section>
@@ -295,7 +296,7 @@
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
         <div>
           <h3 id="patientFormModalTitle" class="font-bold text-slate-900">Admit New Patient</h3>
-          <p class="text-xs text-slate-500">Use clinical code or initials + ward/bed to maintain patient privacy</p>
+          <p class="text-xs text-slate-500">Enter patient code/name, ward/bed, and clinical indication</p>
         </div>
         <button type="button" onclick="closeModal('patientFormModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -309,7 +310,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Patient Code / Short Name *</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Patient Code / Name *</label>
             <input type="text" id="patientNameInput" required placeholder="e.g., Case #104 / Fatma M." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
@@ -503,7 +504,7 @@
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
         <div>
           <h3 class="font-bold text-slate-900">Custom Handover Sheet Print</h3>
-          <p class="text-xs text-slate-500">Choose patient, time window, and sections to include</p>
+          <p class="text-xs text-slate-500">Choose patient, time window ("من فين لفين"), and sections to include</p>
         </div>
         <button type="button" onclick="closeModal('printConfigModal')" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/70">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -519,7 +520,7 @@
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">Time Range</label>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">Time Range (من فين لفين)</label>
           <select id="printTimeRangePreset" onchange="toggleCustomPrintDates()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <option value="all">All Recorded Entries</option>
             <option value="6h">Last 6 Hours</option>
@@ -553,11 +554,11 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" id="printSecInfo" checked class="rounded text-indigo-600" />
-              <span class="font-medium text-slate-800">Patient &amp; Diagnosis Info</span>
+              <span class="font-medium text-slate-800">Patient Info, Diagnosis &amp; Bed</span>
             </label>
             <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" id="printSecAlerts" checked class="rounded text-indigo-600" />
-              <span class="font-medium text-slate-800">Active Alerts &amp; Latest Vitals</span>
+              <span class="font-medium text-slate-800">Latest Reading &amp; Active Alerts</span>
             </label>
             <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" id="printSecVitals" checked class="rounded text-indigo-600" />
@@ -565,7 +566,7 @@
             </label>
             <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" id="printSecUop" checked class="rounded text-indigo-600" />
-              <span class="font-medium text-slate-800">Urine Output</span>
+              <span class="font-medium text-slate-800">Urine Output &amp; Fluid Balance</span>
             </label>
             <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer">
               <input type="checkbox" id="printSecMeds" checked class="rounded text-indigo-600" />
@@ -751,7 +752,7 @@
           <div class="border border-slate-200 rounded-xl p-4 bg-white">
             <div class="flex items-center justify-between mb-2">
               <h5 class="text-xs font-bold uppercase tracking-wider text-slate-700">Additional Intern Doctors Added</h5>
-              <span class="text-xs text-slate-500">92 Core Interns Preloaded (Subgroups A-G)</span>
+              <span class="text-xs text-slate-500">92 Core Interns Preloaded (Subgroups A-G, No IDs)</span>
             </div>
             <div id="adminExtraInternsList" class="space-y-1.5 max-h-36 overflow-y-auto text-sm"></div>
           </div>
@@ -839,11 +840,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
                 <input type="checkbox" id="adminPrintInfo" class="rounded text-indigo-600" />
-                <span>Patient &amp; Diagnosis Info</span>
+                <span>Patient Info, Diagnosis &amp; Bed</span>
               </label>
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
                 <input type="checkbox" id="adminPrintAlerts" class="rounded text-indigo-600" />
-                <span>Active Alerts &amp; Latest Vitals</span>
+                <span>Latest Reading &amp; Active Alerts</span>
               </label>
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
                 <input type="checkbox" id="adminPrintVitals" class="rounded text-indigo-600" />
@@ -851,7 +852,7 @@
               </label>
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
                 <input type="checkbox" id="adminPrintUop" class="rounded text-indigo-600" />
-                <span>Urine Output</span>
+                <span>Urine Output &amp; Fluid Balance</span>
               </label>
               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
                 <input type="checkbox" id="adminPrintMeds" class="rounded text-indigo-600" />
@@ -965,6 +966,7 @@
        MAIN APPLICATION SCRIPT
        ========================================================= -->
   <script>
+    // Safe global error boundary so the UI never blanks out silently
     window.onerror = function (msg, url, lineNo) {
       var banner = document.getElementById("globalErrorBanner");
       var text = document.getElementById("globalErrorText");
@@ -1133,9 +1135,9 @@
     // 2. STATE & DEFAULT SETTINGS
     // =========================================================================
     const LOCAL_KEYS = {
-      PATIENTS: "obgyn_ward_patients_v6",
-      SETTINGS: "obgyn_ward_settings_v6",
-      ACTIVE_USER: "obgyn_ward_active_user_v6"
+      PATIENTS: "obgyn_ward_patients_v7",
+      SETTINGS: "obgyn_ward_settings_v7",
+      ACTIVE_USER: "obgyn_ward_active_user_v7"
     };
 
     const defaultSettings = {
@@ -1384,7 +1386,7 @@
       } else {
         pill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200";
         dot.className = "w-2 h-2 rounded-full bg-amber-500";
-        text.textContent = customLabel || "Offline / Local Mode";
+        text.textContent = customLabel || "Local Storage Active";
       }
     }
 
@@ -1403,14 +1405,18 @@
     }
 
     // =========================================================================
-    // 4. FIREBASE FIRESTORE REAL-TIME SYNC (obgyn-ward-tracker)
+    // 4. OPTIONAL FIRESTORE REAL-TIME SYNC WITH SAFE LOCAL FALLBACK
     // =========================================================================
     async function initFirebaseRealtime() {
       try {
+        if (window.location.protocol === "file:") {
+          updateSyncStatusBadge(false, "Local Mode (file://)");
+          return;
+        }
         const appMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
         const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
 
-        const app = appMod.initializeApp(FIREBASE_CONFIG, "obgyn-ward-tracker");
+        const app = appMod.initializeApp(FIREBASE_CONFIG, "obgyn-ward-tracker-v7");
         const db = fsMod.getFirestore(app);
 
         fb.db = db;
@@ -1456,16 +1462,15 @@
               renderAdminSettingsUI();
             }
           },
-          function (err) {
-            console.warn("Firestore obgyn-ward-tracker listener fallback:", err);
+          function () {
             state.firebaseReady = false;
-            updateSyncStatusBadge(false, "Local Fallback Mode");
+            updateSyncStatusBadge(false, "Local Storage Active");
           }
         );
       } catch (err) {
-        console.warn("Firebase dynamic load skipped or offline:", err);
+        console.warn("Local persistence mode active:", err);
         state.firebaseReady = false;
-        updateSyncStatusBadge(false, "Offline / Local Mode");
+        updateSyncStatusBadge(false, "Local Storage Active");
       }
     }
 
@@ -1475,7 +1480,7 @@
         try {
           await fb.setDoc(fb.doc(fb.db, "obgyn-ward-tracker", patientObj.id), patientObj);
         } catch (err) {
-          console.warn("Cloud patient write queued locally:", err);
+          console.warn("Cloud patient write fallback:", err);
         }
       }
     }
@@ -1486,7 +1491,7 @@
         try {
           await fb.deleteDoc(fb.doc(fb.db, "obgyn-ward-tracker", patientId));
         } catch (err) {
-          console.warn("Cloud delete warning:", err);
+          console.warn("Cloud delete fallback:", err);
         }
       }
     }
@@ -1497,13 +1502,13 @@
         try {
           await fb.setDoc(fb.doc(fb.db, "obgyn-ward-tracker", "__ward_settings__"), state.settings);
         } catch (err) {
-          console.warn("Cloud settings write queued locally:", err);
+          console.warn("Cloud settings write fallback:", err);
         }
       }
     }
 
     // =========================================================================
-    // 5. MULTI-VITAL SIGNS ALERT ENGINE
+    // 5. SMART MULTI-VITAL SIGNS ALERT ENGINE
     // =========================================================================
     function parseBloodPressure(bpStr) {
       if (!bpStr) return null;
@@ -1520,19 +1525,19 @@
       const alerts = [];
       const thr = state.settings.vitalThresholds || defaultSettings.vitalThresholds;
 
-      // 1. Blood Pressure (Severe Pre-eclampsia >= 160/110, High BP >= sbpMax/dbpMax, Hypotension < 90/60)
+      // 1. Blood Pressure: severe preeclampsia >= 160/110, hypertension >= 140/90, hypotension < 90/60
       const bp = parseBloodPressure(entry.bp);
       if (bp) {
         if (bp.sbp >= 160 || bp.dbp >= 110) {
-          alerts.push({ key: "BP", label: "Severe HTN: " + entry.bp, severity: "critical" });
+          alerts.push({ key: "BP", label: "Severe Pre-eclampsia / HTN: " + entry.bp, severity: "critical" });
         } else if (bp.sbp >= Number(thr.sbpMax || 140) || bp.dbp >= Number(thr.dbpMax || 90)) {
-          alerts.push({ key: "BP", label: "High BP: " + entry.bp, severity: "warning" });
+          alerts.push({ key: "BP", label: "Hypertension: " + entry.bp, severity: "warning" });
         } else if (bp.sbp < Number(thr.sbpMin || 90) || bp.dbp < Number(thr.dbpMin || 60)) {
           alerts.push({ key: "BP", label: "Hypotension: " + entry.bp, severity: "critical" });
         }
       }
 
-      // 2. Pulse / Heart Rate (< 60 or > 100)
+      // 2. Pulse / HR (<60 or >100)
       if (entry.hr !== "" && entry.hr !== null && entry.hr !== undefined) {
         const hr = parseFloat(entry.hr);
         if (!isNaN(hr)) {
@@ -1544,19 +1549,19 @@
         }
       }
 
-      // 3. Temperature (< 36.0 or >= 38.0 C)
+      // 3. Temperature (<36.0 or >=38.0 C)
       if (entry.temp !== "" && entry.temp !== null && entry.temp !== undefined) {
         const temp = parseFloat(entry.temp);
         if (!isNaN(temp)) {
           if (temp >= Number(thr.tempMax || 38.0)) {
-            alerts.push({ key: "Temp", label: "Fever: " + temp + "\u00B0C", severity: "warning" });
+            alerts.push({ key: "Temp", label: "High Temp: " + temp + "\u00B0C", severity: "warning" });
           } else if (temp < Number(thr.tempMin || 36.0)) {
-            alerts.push({ key: "Temp", label: "Hypothermia: " + temp + "\u00B0C", severity: "warning" });
+            alerts.push({ key: "Temp", label: "Low Temp: " + temp + "\u00B0C", severity: "warning" });
           }
         }
       }
 
-      // 4. SpO2 (< 95%)
+      // 4. SpO2 (<95%)
       if (entry.spo2 !== "" && entry.spo2 !== null && entry.spo2 !== undefined) {
         const spo2 = parseFloat(entry.spo2);
         if (!isNaN(spo2) && spo2 < Number(thr.spo2Min || 95)) {
@@ -1564,28 +1569,28 @@
         }
       }
 
-      // 5. Respiratory Rate (< 12 or > 20)
+      // 5. Respiratory Rate (<12 or >20)
       if (entry.rr !== "" && entry.rr !== null && entry.rr !== undefined) {
         const rr = parseFloat(entry.rr);
         if (!isNaN(rr)) {
           if (rr > Number(thr.rrMax || 20)) {
-            alerts.push({ key: "RR", label: "Tachypnea: " + rr + "/min", severity: "warning" });
+            alerts.push({ key: "RR", label: "High RR: " + rr + "/min", severity: "warning" });
           } else if (rr < Number(thr.rrMin || 12)) {
-            alerts.push({ key: "RR", label: "Bradypnea: " + rr + "/min", severity: "critical" });
+            alerts.push({ key: "RR", label: "Low RR: " + rr + "/min", severity: "critical" });
           }
         }
       }
 
-      // 6. Urine Output (< 30 ml/hr or admin threshold)
+      // 6. Urine Output (< threshold e.g. <30 ml/hr or admin-configured)
       if (entry.uop !== "" && entry.uop !== null && entry.uop !== undefined) {
         const uop = parseFloat(entry.uop);
         const minUop = Number(thr.uopMin || state.settings.urineThreshold || 30);
         if (!isNaN(uop) && uop < minUop) {
-          alerts.push({ key: "UOP", label: "Low UOP: " + uop + " mL/hr", severity: "critical" });
+          alerts.push({ key: "UOP", label: "Low Urine Output: " + uop + " mL/hr", severity: "critical" });
         }
       }
 
-      // 7. Custom Vitals with Min/Max
+      // 7. Custom Vitals with Min/Max thresholds
       if (entry.custom && Array.isArray(state.settings.customVitals)) {
         state.settings.customVitals.forEach(function (cv) {
           const rawVal = entry.custom[cv.id];
@@ -1616,7 +1621,7 @@
     }
 
     // =========================================================================
-    // 6. COLLAPSIBLE ACCORDION ACTIVE USER SELECTOR
+    // 6. NON-CLOSING ACCORDION USER SELECTOR (ONLY CLOSES ON PERSON OR OUTSIDE)
     // =========================================================================
     function formatUserAttribution(userObj) {
       if (!userObj) return MASTER_ADMIN_NAME;
@@ -1650,32 +1655,43 @@
       }
     }
 
-    function toggleAccordionSection(sectionName) {
+    function toggleAccordionSection(sectionName, event) {
+      if (event) event.stopPropagation();
       state.expandedSections[sectionName] = !state.expandedSections[sectionName];
+      state.userDropdownOpen = true;
       renderUserAccordion();
     }
 
-    function toggleInternSubgroup(subgroupName) {
+    function toggleInternSubgroup(subgroupName, event) {
+      if (event) event.stopPropagation();
       state.expandedSubgroups[subgroupName] = !state.expandedSubgroups[subgroupName];
+      state.expandedSections["Intern Doctor"] = true;
+      state.userDropdownOpen = true;
       renderUserAccordion();
     }
 
-    function toggleDoctorRank(rankId) {
+    function toggleDoctorRank(rankId, event) {
+      if (event) event.stopPropagation();
       state.expandedDoctorRanks[rankId] = !state.expandedDoctorRanks[rankId];
+      state.expandedSections["Doctor"] = true;
+      state.userDropdownOpen = true;
       renderUserAccordion();
     }
 
     function handleUserSearch(val) {
       state.userSearchFilter = val || "";
+      state.userDropdownOpen = true;
       renderUserAccordion();
     }
 
-    function selectActiveUser(name, role, subLabel) {
+    function selectActiveUser(name, role, subLabel, event) {
+      if (event) event.stopPropagation();
       state.activeUser = { name: name, role: role, subLabel: subLabel || "" };
       saveLocalFallback();
       renderActiveUserBadge();
+      // Only close dropdown when an actual person's name is selected
       toggleUserDropdown(false);
-      showToast("Active user: " + name, "info");
+      showToast("Active staff: " + name, "info");
     }
 
     function renderUserAccordion() {
@@ -1712,7 +1728,7 @@
         const itemsHtml = filteredMembers.map(function (member) {
           const isSelected = state.activeUser.name === member && state.activeUser.role === "Intern Doctor";
           return (
-            '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(member) + '\', \'Intern Doctor\', \'' + escapeAttr(group.subgroup) + '\')" ' +
+            '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(member) + '\', \'Intern Doctor\', \'' + escapeAttr(group.subgroup) + '\', event)" ' +
             'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
             (isSelected ? "bg-teal-600 text-white font-semibold" : "text-slate-700 hover:bg-teal-50 hover:text-teal-800") + '">' +
             '<span class="truncate">' + escapeHtml(member) + "</span>" +
@@ -1723,7 +1739,7 @@
 
         internSubgroupsHtml +=
           '<div class="border border-slate-100 rounded-xl overflow-hidden bg-slate-50/70">' +
-          '<button type="button" onclick="toggleInternSubgroup(\'' + escapeAttr(group.subgroup) + '\')" ' +
+          '<button type="button" onclick="toggleInternSubgroup(\'' + escapeAttr(group.subgroup) + '\', event)" ' +
           'class="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between transition">' +
           "<span>" + escapeHtml(group.subgroup) + ' <span class="text-slate-400 font-normal">(' + filteredMembers.length + ")</span></span>" +
           '<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400 transition-transform ' + (subOpen ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
@@ -1756,7 +1772,7 @@
           : filteredDoctors.map(function (doc) {
               const isSelected = state.activeUser.name === doc.name && state.activeUser.role === "Doctor" && state.activeUser.subLabel === rankObj.label;
               return (
-                '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(doc.name) + '\', \'Doctor\', \'' + escapeAttr(rankObj.label) + '\')" ' +
+                '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(doc.name) + '\', \'Doctor\', \'' + escapeAttr(rankObj.label) + '\', event)" ' +
                 'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
                 (isSelected ? "bg-teal-600 text-white font-semibold" : "text-slate-700 hover:bg-teal-50 hover:text-teal-800") + '">' +
                 '<span class="truncate">' + escapeHtml(doc.name) + "</span>" +
@@ -1767,7 +1783,7 @@
 
         doctorRanksHtml +=
           '<div class="border border-slate-100 rounded-xl overflow-hidden bg-slate-50/70">' +
-          '<button type="button" onclick="toggleDoctorRank(\'' + escapeAttr(rankObj.id) + '\')" ' +
+          '<button type="button" onclick="toggleDoctorRank(\'' + escapeAttr(rankObj.id) + '\', event)" ' +
           'class="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between transition">' +
           "<span>" + escapeHtml(rankObj.label) + ' <span class="text-slate-400 font-normal">(' + filteredDoctors.length + ")</span></span>" +
           '<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-slate-400 transition-transform ' + (rankOpen ? "rotate-180" : "") + '" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
@@ -1788,7 +1804,7 @@
         : filteredNurses.map(function (nurse) {
             const isSelected = state.activeUser.name === nurse && state.activeUser.role === "Nurse";
             return (
-              '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(nurse) + '\', \'Nurse\', \'\')" ' +
+              '<button type="button" onclick="selectActiveUser(\'' + escapeAttr(nurse) + '\', \'Nurse\', \'\', event)" ' +
               'class="w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between transition ' +
               (isSelected ? "bg-indigo-600 text-white font-semibold" : "text-slate-700 hover:bg-indigo-50 hover:text-indigo-800") + '">' +
               '<span class="truncate">' + escapeHtml(nurse) + "</span>" +
@@ -1799,7 +1815,7 @@
 
       container.innerHTML =
         '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
-        '<button type="button" onclick="toggleAccordionSection(\'Intern Doctor\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Intern Doctor\', event)" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
         '<div class="flex items-center gap-2">' +
         '<span class="w-2 h-2 rounded-full bg-teal-600"></span>' +
         '<span class="text-xs font-bold text-slate-800">Intern Doctor</span>' +
@@ -1815,7 +1831,7 @@
         "</div>" +
 
         '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
-        '<button type="button" onclick="toggleAccordionSection(\'Doctor\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Doctor\', event)" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
         '<div class="flex items-center gap-2">' +
         '<span class="w-2 h-2 rounded-full bg-emerald-600"></span>' +
         '<span class="text-xs font-bold text-slate-800">Doctor</span>' +
@@ -1831,7 +1847,7 @@
         "</div>" +
 
         '<div class="border border-slate-200 rounded-xl overflow-hidden">' +
-        '<button type="button" onclick="toggleAccordionSection(\'Nurse\')" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
+        '<button type="button" onclick="toggleAccordionSection(\'Nurse\', event)" class="w-full px-3.5 py-2.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">' +
         '<div class="flex items-center gap-2">' +
         '<span class="w-2 h-2 rounded-full bg-indigo-600"></span>' +
         '<span class="text-xs font-bold text-slate-800">Nurse</span>' +
@@ -2029,7 +2045,7 @@
 
             '<div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">' +
               '<span class="truncate">By: <strong class="text-slate-700">' + escapeHtml(p.updatedBy || p.admittedBy || MASTER_ADMIN_NAME) + "</strong></span>" +
-              '<span class="shrink-0 ml-2 font-semibold text-teal-700">Click card for chart &amp; table &rarr;</span>' +
+              '<span class="shrink-0 ml-2 font-semibold text-teal-700">Open details &amp; chart &rarr;</span>' +
             "</div>" +
           "</div>" +
 
@@ -2300,7 +2316,7 @@
 
       const chartTabs = [
         { id: "all", label: "All" },
-        { id: "bp_hr", label: "BP & Pulse" },
+        { id: "bp_hr", label: "BP & HR" },
         { id: "temp_spo2", label: "Temp & SpO2" },
         { id: "uop", label: "Urine Output" }
       ].map(function (tab) {
@@ -2369,7 +2385,7 @@
 
         '<div class="space-y-2.5">' +
           '<div class="flex items-center justify-between">' +
-            '<h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Chronological Flow Sheet &amp; Clinical Notes (' + vitals.length + " Entries)</h4>" +
+            '<h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Chronological Clinical Flow Sheet &amp; Notes (' + vitals.length + " Entries)</h4>" +
           "</div>" +
           '<div class="border border-slate-200 rounded-2xl overflow-x-auto bg-white">' +
             '<table class="w-full text-xs border-collapse">' +
@@ -2402,7 +2418,7 @@
     }
 
     // =========================================================================
-    // 9. CUSTOM HANDOVER SHEET PRINTING
+    // 9. CUSTOM HANDOVER SHEET PRINTING ("من فين لفين" + MANUAL SECTIONS)
     // =========================================================================
     function openPrintModal(preselectedPatientId) {
       const selectEl = document.getElementById("printTargetPatientSelect");
@@ -2561,7 +2577,7 @@
             : "No vitals recorded";
           html +=
             '<div style="background:#f8fafc; border:1px solid #cbd5e1; padding:7px 10px; border-radius:6px; font-size:11px; margin-bottom:10px;">' +
-              "<div><strong>Latest Vitals:</strong> " + escapeHtml(latestSummary) + "</div>" +
+              "<div><strong>Latest Reading:</strong> " + escapeHtml(latestSummary) + "</div>" +
               (alerts.length > 0
                 ? '<div style="color:#9f1239; font-weight:700; margin-top:3px;">ACTIVE ALERTS: ' + escapeHtml(alerts.map(function (a) { return a.label; }).join(" | ")) + "</div>"
                 : '<div style="color:#0f766e; margin-top:2px;">No active vital alerts</div>') +
@@ -2600,7 +2616,7 @@
           html += "</tbody></table>";
 
           if (incUop && uopReadings > 0) {
-            html += '<div style="font-size:11px; margin-bottom:8px; color:#1e3a8a;"><strong>Urine Output Summary (' + uopReadings + ' readings):</strong> Total = ' + totalUop + " mL | Avg = " + Math.round(totalUop / uopReadings) + " mL/hr</div>";
+            html += '<div style="font-size:11px; margin-bottom:8px; color:#1e3a8a;"><strong>Urine Output &amp; Fluid Balance (' + uopReadings + ' readings):</strong> Cumulative UOP = ' + totalUop + " mL | Mean Hourly Rate = " + Math.round(totalUop / uopReadings) + " mL/hr</div>";
           }
         }
 
@@ -2631,7 +2647,7 @@
         '<div style="border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-end;">' +
           "<div>" +
             '<div style="font-size:18px; font-weight:800;">OB/GYN Inpatient Ward — Handover Sheet</div>' +
-            '<div style="font-size:11px; color:#475569;">Time Window: <strong>' + escapeHtml(rangeTextMap[preset] || preset) + "</strong></div>" +
+            '<div style="font-size:11px; color:#475569;">Time Range: <strong>' + escapeHtml(rangeTextMap[preset] || preset) + "</strong></div>" +
           "</div>" +
           '<div style="font-size:11px; text-align:right; color:#475569;">' +
             "Printed: " + escapeHtml(new Date().toLocaleString()) + "<br/>" +
