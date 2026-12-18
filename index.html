@@ -5,44 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OB/GYN Inpatient Ward Tracker — Ali Shata</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff !important; color: #000 !important; }
+      #printArea { display: block !important; }
       .print-break { page-break-after: always; }
     }
-    .accordion-content { transition: all 0.2s ease; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen font-sans">
+<body class="bg-slate-50 text-slate-900 min-h-screen">
 
   <!-- Top Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-lg">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
           OG
         </div>
         <div>
-          <h1 class="text-lg font-bold leading-tight">OB/GYN Inpatient Ward Tracker</h1>
+          <h1 class="text-lg font-bold leading-tight text-slate-900">OB/GYN Inpatient Ward Tracker</h1>
           <p class="text-xs text-slate-500">Clinical Handover &amp; Multi-Vital Monitoring &bull; Ali Shata</p>
         </div>
       </div>
 
-      <!-- Active User Selector (Non-closing accordion dropdown) -->
+      <!-- Controls & Active User Selector -->
       <div class="flex items-center gap-2 relative flex-wrap" id="userDropdownContainer">
         <button type="button" id="userDropdownBtn" onclick="toggleUserDropdown(event)"
-          class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium shadow-sm">
+          class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium shadow-sm transition">
           <span class="w-2 h-2 rounded-full bg-emerald-500" id="activeUserDot"></span>
-          <span id="activeUserLabel">Select User</span>
-          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <span id="activeUserLabel" class="max-w-[180px] truncate">Select User</span>
+          <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
           </svg>
         </button>
 
-        <!-- Dropdown Menu -->
-        <div id="userDropdownMenu" class="hidden absolute right-0 top-12 w-80 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2">
-          <div class="text-[11px] font-semibold text-slate-400 uppercase px-2 py-1">Select Active Staff</div>
+        <!-- Non-closing Accordion Dropdown Menu -->
+        <div id="userDropdownMenu" class="hidden absolute right-0 top-12 w-80 max-w-[90vw] max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase px-2 py-1 tracking-wide">Select Active Staff</div>
 
           <!-- Intern Doctors Accordion -->
           <div class="border border-slate-100 rounded-lg mb-1.5 overflow-hidden">
@@ -76,24 +82,24 @@
 
           <div class="border-t border-slate-100 mt-2 pt-2">
             <button type="button" onclick="openAdminLoginModal()"
-              class="w-full px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition">
               <span>Admin / Co-Admin Login</span>
             </button>
           </div>
         </div>
 
         <button type="button" id="adminBadgeBtn" onclick="openAdminPanel()"
-          class="hidden px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">
+          class="hidden px-2.5 py-2 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold hover:bg-amber-200 transition">
           Admin Mode
         </button>
 
         <button type="button" onclick="openAddPatientModal()"
-          class="px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm">
+          class="px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
           + Admit Patient
         </button>
 
         <button type="button" onclick="openPrintModal()"
-          class="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium">
+          class="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
           Print Handover
         </button>
       </div>
@@ -117,21 +123,26 @@
       </div>
     </div>
 
-    <!-- Alerts Banner -->
+    <!-- Active Vital Sign Alerts Banner -->
     <div id="alertsBanner" class="hidden mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 no-print">
-      <div class="flex items-center justify-between mb-1">
-        <span class="font-bold text-sm">Active Vital Sign Alerts</span>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="font-bold text-sm flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          </svg>
+          Active Vital Sign Alerts
+        </span>
         <span id="alertCountBadge" class="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-600 text-white">0</span>
       </div>
       <div id="alertsList" class="text-xs space-y-1"></div>
     </div>
 
-    <!-- Search & Filter -->
+    <!-- Search & Patient Count -->
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
       <input type="text" id="searchInput" oninput="renderPatients()" placeholder="Search by name, bed, or diagnosis..."
         class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
-      <div class="flex items-center gap-2 text-xs text-slate-500">
-        <span id="patientCount">0 patients</span>
+      <div class="flex items-center gap-3 text-xs text-slate-500">
+        <span id="patientCount" class="font-medium">0 patients</span>
       </div>
     </div>
 
@@ -142,31 +153,34 @@
     <div id="printArea" class="hidden"></div>
   </main>
 
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[60] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg no-print"></div>
+
   <!-- Admit Patient Modal -->
   <div id="addPatientModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-base font-bold">Admit New Patient</h2>
-        <button onclick="closeModal('addPatientModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <button type="button" onclick="closeModal('addPatientModal')" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
       </div>
       <form onsubmit="handleAddPatient(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Patient Name</label>
-          <input type="text" id="pName" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <input type="text" id="pName" required placeholder="e.g. Mona Hassan Ali" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Bed / Room</label>
-            <input type="text" id="pBed" required placeholder="e.g. Bed 4" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <input type="text" id="pBed" required placeholder="e.g. Bed 4" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Age (yrs)</label>
-            <input type="number" id="pAge" required min="12" max="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" id="pAge" required min="12" max="100" placeholder="28" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Diagnosis / Status</label>
-          <input type="text" id="pDiagnosis" required placeholder="e.g. Post-op CS Day 1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <input type="text" id="pDiagnosis" required placeholder="e.g. Post-op CS Day 1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('addPatientModal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
@@ -176,7 +190,7 @@
     </div>
   </div>
 
-  <!-- Patient Detail Modal (Flow Sheet + Trend Chart + Medications + Log Vitals) -->
+  <!-- Patient Detail Modal -->
   <div id="patientDetailModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
       <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-4 gap-3">
@@ -185,19 +199,19 @@
           <p id="detailMeta" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <button onclick="openLogVitalsModal(currentPatientId)" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
+          <button type="button" onclick="openLogVitalsModal(currentPatientId)" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
             + Log Vitals / Note
           </button>
-          <button onclick="closeModal('patientDetailModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+          <button type="button" onclick="closeModal('patientDetailModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
         </div>
       </div>
 
       <!-- Active Medications -->
       <div class="mb-5 bg-teal-50/60 border border-teal-100 rounded-xl p-4">
-        <div class="flex items-center justify-between mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 class="text-xs font-bold text-teal-900 uppercase tracking-wide">Active Medications</h3>
           <form onsubmit="handleAddMedication(event)" class="flex items-center gap-1.5">
-            <input type="text" id="newMedInput" placeholder="e.g. Oxytocin 10 IU IV" class="px-2.5 py-1 text-xs border border-teal-200 rounded-lg bg-white" />
+            <input type="text" id="newMedInput" placeholder="e.g. Oxytocin 10 IU IV" class="px-2.5 py-1 text-xs border border-teal-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <button type="submit" class="px-2.5 py-1 text-xs font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700">Add</button>
           </form>
         </div>
@@ -206,9 +220,9 @@
 
       <!-- Interactive Trend Chart (SVG) -->
       <div class="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-4">
-        <div class="flex items-center justify-between mb-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Systolic BP &amp; HR Trend</h3>
-          <div class="flex gap-3 text-[11px]">
+          <div class="flex gap-3 text-[11px] font-medium">
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> SBP (mmHg)</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600 inline-block"></span> HR (bpm)</span>
           </div>
@@ -220,20 +234,7 @@
       <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Chronological Flow Sheet</h3>
       <div class="overflow-x-auto border border-slate-200 rounded-xl">
         <table class="w-full text-xs text-left">
-          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-            <tr>
-              <th class="p-2.5">Date / Time</th>
-              <th class="p-2.5">BP</th>
-              <th class="p-2.5">HR</th>
-              <th class="p-2.5">Temp</th>
-              <th class="p-2.5">RR</th>
-              <th class="p-2.5">SpO2</th>
-              <th class="p-2.5">UOP</th>
-              <th class="p-2.5">Note</th>
-              <th class="p-2.5">By</th>
-              <th class="p-2.5 text-center">Edit</th>
-            </tr>
-          </thead>
+          <thead id="flowSheetHead" class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200"></thead>
           <tbody id="flowSheetBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
@@ -242,51 +243,65 @@
 
   <!-- Log / Edit Vitals Modal -->
   <div id="logVitalsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
         <h2 id="logModalTitle" class="text-base font-bold">Log Vitals / Clinical Note</h2>
-        <button onclick="closeModal('logVitalsModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <button type="button" onclick="closeModal('logVitalsModal')" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
       </div>
-      <form onsubmit="handleSaveVitals(event)" class="space-y-3">
-        <input type="hidden" id="editEntryId" />
+      <form id="vitalsForm" onsubmit="handleSaveVitals(event)" class="space-y-3">
+        <input type="hidden" id="vitalsPatientId" />
+        <input type="hidden" id="editVitalEntryId" />
 
-        <!-- Admin / Co-Admin Custom Date & Time Picker -->
-        <div id="customTimeWrapper" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200">
-          <label class="block text-xs font-bold text-amber-800 mb-1">Entry Date &amp; Time (Admin / Co-Admin Override)</label>
-          <input type="datetime-local" id="vTimestamp" class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-sm" />
-          <p class="text-[10px] text-amber-700 mt-1">You can backdate or adjust the exact timestamp for this entry. Flow sheet &amp; chart re-sort chronologically.</p>
+        <!-- Admin & Co-Admin Backdated / Custom Timestamp Override -->
+        <div id="vitalAdminTimestampBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="vitalTimestampOverrideInput" class="block text-xs font-bold text-amber-900">
+              Entry Date &amp; Time (Admin Override)
+            </label>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900">Admin / Co-Admin</span>
+          </div>
+          <input
+            type="datetime-local"
+            id="vitalTimestampOverrideInput"
+            class="w-full px-3 py-1.5 text-xs sm:text-sm border border-amber-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+          />
+          <p class="text-[11px] text-amber-800">Select a past date/time to backdate this reading, or leave as current time. Flow sheet &amp; chart re-sort chronologically.</p>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">BP (e.g. 120/80)</label>
-            <input type="text" id="vBP" placeholder="120/80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="text" id="vBP" placeholder="120/80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">HR (bpm)</label>
-            <input type="number" id="vHR" placeholder="80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" id="vHR" placeholder="80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Temp (°C)</label>
-            <input type="number" step="0.1" id="vTemp" placeholder="37.0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" step="0.1" id="vTemp" placeholder="37.0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">RR (/min)</label>
-            <input type="number" id="vRR" placeholder="16" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" id="vRR" placeholder="16" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">SpO2 (%)</label>
-            <input type="number" id="vSpO2" placeholder="98" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" id="vSpO2" placeholder="98" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">UOP (mL/hr)</label>
-            <input type="number" id="vUOP" placeholder="50" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+            <input type="number" id="vUOP" placeholder="50" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
         </div>
+
+        <div id="dynamicCustomVitalsInputs" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Clinical Note</label>
-          <textarea id="vNote" rows="2" placeholder="Optional assessment or action..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm"></textarea>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Clinical Observation / Progress Note</label>
+          <textarea id="vNote" rows="2" placeholder="Optional assessment or action..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
         </div>
+
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('logVitalsModal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
           <button type="submit" class="px-4 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700">Save Entry</button>
@@ -300,17 +315,18 @@
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-bold">Admin / Co-Admin Login</h2>
-        <button onclick="closeModal('adminLoginModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <button type="button" onclick="closeModal('adminLoginModal')" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
       </div>
       <form onsubmit="handleAdminLogin(event)" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Enter PIN</label>
-          <input type="password" id="adminPinInput" required placeholder="Enter PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tracking-widest" />
+          <input type="password" id="adminPinInput" required placeholder="Enter PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <p class="text-[11px] text-slate-400 mt-1">Demo Main Admin PIN: <span class="font-mono font-semibold text-slate-600">200484</span></p>
         </div>
         <div id="adminLoginError" class="hidden text-xs text-rose-600 font-medium">Invalid PIN.</div>
         <div class="flex justify-end gap-2 pt-1">
           <button type="button" onclick="closeModal('adminLoginModal')" class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
-          <button type="submit" class="px-4 py-1.5 text-sm font-semibold bg-slate-900 text-white rounded-lg">Unlock</button>
+          <button type="submit" class="px-4 py-1.5 text-sm font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800">Unlock</button>
         </div>
       </form>
     </div>
@@ -319,15 +335,15 @@
   <!-- Admin Management Panel -->
   <div id="adminPanelModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
         <div>
           <h2 class="text-base font-bold">Admin &amp; Co-Admin Settings</h2>
           <p class="text-xs text-slate-500">Manage staff lists, backups, and Co-Admin PINs</p>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="exportStateBackup()" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Export JSON</button>
-          <button onclick="logoutAdmin()" class="px-2.5 py-1 text-xs rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50">Logout Admin</button>
-          <button onclick="closeModal('adminPanelModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+          <button type="button" onclick="exportStateBackup()" class="px-2.5 py-1 text-xs rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">Export JSON</button>
+          <button type="button" onclick="logoutAdmin()" class="px-2.5 py-1 text-xs rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50">Logout Admin</button>
+          <button type="button" onclick="closeModal('adminPanelModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
         </div>
       </div>
 
@@ -346,7 +362,7 @@
             <option value="Consultant">Doctor — Consultant</option>
             <option value="Nurse">Nurse</option>
           </select>
-          <button type="submit" class="px-3 py-1.5 bg-teal-600 text-white rounded-lg text-sm font-semibold">Add Staff</button>
+          <button type="submit" class="px-3 py-1.5 bg-teal-600 text-white rounded-lg text-sm font-semibold hover:bg-teal-700">Add Staff</button>
         </form>
       </div>
 
@@ -356,7 +372,7 @@
         <form onsubmit="handleAddCoAdmin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
           <input type="text" id="coAdminName" required placeholder="Co-Admin Name" class="px-2.5 py-1.5 border border-amber-300 rounded-lg text-sm bg-white" />
           <input type="text" id="coAdminPin" required placeholder="Unique PIN" class="px-2.5 py-1.5 border border-amber-300 rounded-lg text-sm bg-white" />
-          <button type="submit" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-semibold">Add Co-Admin</button>
+          <button type="submit" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-semibold hover:bg-amber-700">Add Co-Admin</button>
         </form>
         <div id="coAdminsList" class="space-y-1.5 text-xs"></div>
       </div>
@@ -368,7 +384,7 @@
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-base font-bold">Custom Handover Print</h2>
-        <button onclick="closeModal('printModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <button type="button" onclick="closeModal('printModal')" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
       </div>
       <div class="space-y-3 text-sm">
         <div class="grid grid-cols-2 gap-3">
@@ -512,12 +528,70 @@
       "Assistant Professor", "Professor", "Specialist", "Consultant"
     ];
 
-    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
-      patients: [],
-      doctors: [],
-      nurses: [],
-      coAdmins: []
-    };
+    function buildDemoState() {
+      const now = Date.now();
+      const hr = (h) => new Date(now - h * 3600 * 1000).toISOString();
+      return {
+        patients: [
+          {
+            id: "demo-p1",
+            name: "Salma Ahmed El-Sayed",
+            bed: "Bed 2",
+            age: 29,
+            diagnosis: "Post-op CS Day 1 (Elective)",
+            admittedAt: hr(14),
+            meds: ["Oxytocin 10 IU IV", "Cefazolin 1g IV q8h", "Paracetamol 1g IV PRN"],
+            vitals: [
+              { id: "v-101", timestamp: hr(12), bp: "118/76", hr: 84, temp: 36.8, rr: 16, spo2: 99, uop: 60, note: "Uterus contracted, minimal lochia.", by: "Ali Mohamed Ali Mohamed Shata", custom: {} },
+              { id: "v-102", timestamp: hr(6), bp: "122/78", hr: 88, temp: 37.0, rr: 17, spo2: 98, uop: 55, note: "Tolerating oral fluids, pain controlled.", by: "Ali Mohamed Ali Mohamed Shata", custom: {} },
+              { id: "v-103", timestamp: hr(1), bp: "120/80", hr: 82, temp: 36.9, rr: 16, spo2: 99, uop: 65, note: "Mobilized out of bed with assistance.", by: "Nursing Staff", custom: {} }
+            ]
+          },
+          {
+            id: "demo-p2",
+            name: "Noha Mohamed Ibrahim",
+            bed: "Bed 5",
+            age: 34,
+            diagnosis: "Severe Preeclampsia — Monitoring (35w GA)",
+            admittedAt: hr(10),
+            meds: ["MgSO4 4g IV loading + 1g/hr", "Labetalol 20mg IV PRN", "Dexamethasone 6mg IM"],
+            vitals: [
+              { id: "v-201", timestamp: hr(8), bp: "152/96", hr: 98, temp: 37.1, rr: 18, spo2: 97, uop: 45, note: "Mild frontal headache. Started MgSO4.", by: "Ali Mohamed Ali Mohamed Shata", custom: {} },
+              { id: "v-202", timestamp: hr(4), bp: "146/92", hr: 104, temp: 37.2, rr: 19, spo2: 97, uop: 35, note: "DTRs intact, monitoring urine output closely.", by: "Resident", custom: {} },
+              { id: "v-203", timestamp: hr(0.5), bp: "158/102", hr: 106, temp: 37.0, rr: 20, spo2: 96, uop: 28, note: "BP elevated & UOP low. Escalated to Senior Resident.", by: "Ali Mohamed Ali Mohamed Shata", custom: {} }
+            ]
+          }
+        ],
+        doctors: [
+          { name: "Dr. Karim Mansour", role: "Resident" },
+          { name: "Dr. Heba Youssef", role: "Lecturer" }
+        ],
+        nurses: [
+          { name: "Nurse Fatma Hassan", role: "Nurse" }
+        ],
+        coAdmins: [],
+        customVitals: []
+      };
+    }
+
+    let state = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && Array.isArray(saved.patients)) {
+        state = {
+          patients: saved.patients,
+          doctors: Array.isArray(saved.doctors) ? saved.doctors : [],
+          nurses: Array.isArray(saved.nurses) ? saved.nurses : [],
+          coAdmins: Array.isArray(saved.coAdmins) ? saved.coAdmins : [],
+          customVitals: Array.isArray(saved.customVitals) ? saved.customVitals : []
+        };
+      }
+    } catch (_) {}
+
+    if (!state) {
+      state = buildDemoState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
 
     let activeUser = localStorage.getItem("obgyn_active_user") || "";
     let adminRole = null; // 'main' | 'co' | null
@@ -529,6 +603,90 @@
 
     function isAdmin() {
       return adminRole === "main" || adminRole === "co";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function formatDateTime(iso) {
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso || "-";
+      return d.toLocaleString(undefined, {
+        month: "short", day: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      });
+    }
+
+    function toDatetimeLocalValue(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      if (isNaN(d.getTime())) return "";
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function parseBP(bpStr) {
+      if (!bpStr || typeof bpStr !== "string") return { sbp: null, dbp: null };
+      const m = bpStr.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+      if (!m) return { sbp: null, dbp: null };
+      return { sbp: Number(m[1]), dbp: Number(m[2]) };
+    }
+
+    function getVitalAlertsForEntry(v) {
+      const alerts = [];
+      if (!v) return alerts;
+      const { sbp, dbp } = parseBP(v.bp);
+      if (sbp !== null && dbp !== null) {
+        if (sbp >= 140 || dbp >= 90) alerts.push(`High BP (${v.bp})`);
+        else if (sbp < 90 || dbp < 60) alerts.push(`Low BP (${v.bp})`);
+      }
+      if (v.hr !== "" && v.hr !== null && v.hr !== undefined) {
+        const hr = Number(v.hr);
+        if (hr > 100) alerts.push(`Tachycardia (${hr} bpm)`);
+        else if (hr < 55) alerts.push(`Bradycardia (${hr} bpm)`);
+      }
+      if (v.temp !== "" && v.temp !== null && v.temp !== undefined) {
+        const t = Number(v.temp);
+        if (t >= 38.0) alerts.push(`Fever (${t}°C)`);
+      }
+      if (v.rr !== "" && v.rr !== null && v.rr !== undefined) {
+        const rr = Number(v.rr);
+        if (rr > 22 || rr < 12) alerts.push(`Abnormal RR (${rr}/min)`);
+      }
+      if (v.spo2 !== "" && v.spo2 !== null && v.spo2 !== undefined) {
+        const spo2 = Number(v.spo2);
+        if (spo2 < 95) alerts.push(`Low SpO2 (${spo2}%)`);
+      }
+      if (v.uop !== "" && v.uop !== null && v.uop !== undefined) {
+        const uop = Number(v.uop);
+        if (uop < 30) alerts.push(`Low UOP (${uop} mL/hr)`);
+      }
+      return alerts;
+    }
+
+    function getSortedVitals(patient) {
+      return [...(patient.vitals || [])].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
     }
 
     // ---------- Legacy Data Recovery ----------
@@ -550,11 +708,10 @@
       const found = findLegacyData();
       if (!found) return;
       const existingIds = new Set(state.patients.map(p => p.id));
-      const mergedPatients = [
+      state.patients = [
         ...state.patients,
-        ...found.data.patients.filter(p => !existingIds.has(p.id)).map(p => ({ ...p, meds: p.meds || [] }))
+        ...found.data.patients.filter(p => !existingIds.has(p.id)).map(p => ({ ...p, meds: p.meds || [], vitals: p.vitals || [] }))
       ];
-      state.patients = mergedPatients;
       if (Array.isArray(found.data.doctors)) {
         const docNames = new Set(state.doctors.map(d => d.name));
         state.doctors.push(...found.data.doctors.filter(d => !docNames.has(d.name)));
@@ -571,6 +728,7 @@
       buildUserDropdown();
       renderPatients();
       document.getElementById("legacyBanner").classList.add("hidden");
+      showToast("Legacy data imported successfully.");
     }
 
     function dismissLegacyBanner() {
@@ -585,535 +743,692 @@
       a.download = `obgyn-ward-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
+      showToast("Backup JSON exported.");
     }
 
-    // ---------- User Dropdown (Non-closing accordion) ----------
-    function toggleUserDropdown(e) {
-      e.stopPropagation();
+    // ---------- User Dropdown (Non-closing accordions) ----------
+    function toggleUserDropdown(event) {
+      event.stopPropagation();
       document.getElementById("userDropdownMenu").classList.toggle("hidden");
     }
 
-    function toggleSection(id, e) {
-      if (e) e.stopPropagation();
-      const el = document.getElementById(id);
-      const arrow = document.getElementById("arrow-" + id);
-      const isHidden = el.classList.toggle("hidden");
-      if (arrow) arrow.textContent = isHidden ? "▸" : "▾";
+    function toggleSection(secId, event) {
+      event.stopPropagation();
+      const el = document.getElementById(secId);
+      const arrow = document.getElementById("arrow-" + secId);
+      if (!el) return;
+      const willOpen = el.classList.contains("hidden");
+      el.classList.toggle("hidden");
+      if (arrow) arrow.textContent = willOpen ? "▾" : "▸";
     }
 
-    function selectUser(name, e) {
-      if (e) e.stopPropagation();
+    function selectActiveUser(name) {
       activeUser = name;
       localStorage.setItem("obgyn_active_user", name);
-      document.getElementById("activeUserLabel").textContent = name;
+      document.getElementById("activeUserLabel").textContent = name || "Select User";
       document.getElementById("userDropdownMenu").classList.add("hidden");
+      showToast(`Active user: ${name}`);
+    }
+
+    function buildUserDropdown() {
+      // Intern Doctors (Subgroups A–G)
+      const internsContainer = document.getElementById("sec-interns");
+      internsContainer.innerHTML = Object.entries(INTERN_SUBGROUPS).map(([groupName, names], idx) => {
+        const subId = `intern-sub-${idx}`;
+        const listHtml = names.map(name => `
+          <button type="button" onclick="selectActiveUser(${JSON.stringify(name).replace(/"/g, '&quot;')})"
+            class="w-full text-left px-2.5 py-1.5 rounded-md text-xs hover:bg-teal-50 hover:text-teal-800 transition ${activeUser === name ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-700'}">
+            ${escapeHtml(name)}
+          </button>
+        `).join("");
+        return `
+          <div class="border border-slate-100 rounded-md overflow-hidden">
+            <button type="button" onclick="toggleSection('${subId}', event)"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 bg-slate-50/70 hover:bg-slate-100 text-xs font-semibold text-slate-700">
+              <span>${escapeHtml(groupName)} (${names.length})</span>
+              <span class="text-[10px] text-slate-400" id="arrow-${subId}">▸</span>
+            </button>
+            <div id="${subId}" class="hidden p-1 space-y-0.5 bg-white">${listHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Doctors by Rank
+      const doctorsContainer = document.getElementById("sec-doctors");
+      doctorsContainer.innerHTML = DOCTOR_RANKS.map((rank, idx) => {
+        const docs = state.doctors.filter(d => d.role === rank);
+        const subId = `doc-rank-${idx}`;
+        const listHtml = docs.length
+          ? docs.map(d => `
+              <button type="button" onclick="selectActiveUser(${JSON.stringify(d.name).replace(/"/g, '&quot;')})"
+                class="w-full text-left px-2.5 py-1.5 rounded-md text-xs hover:bg-teal-50 hover:text-teal-800 transition ${activeUser === d.name ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-700'}">
+                ${escapeHtml(d.name)}
+              </button>
+            `).join("")
+          : `<div class="px-2.5 py-1 text-[11px] text-slate-400 italic">No ${escapeHtml(rank)} added yet</div>`;
+        return `
+          <div class="border border-slate-100 rounded-md overflow-hidden">
+            <button type="button" onclick="toggleSection('${subId}', event)"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 bg-slate-50/70 hover:bg-slate-100 text-xs font-semibold text-slate-700">
+              <span>${escapeHtml(rank)} (${docs.length})</span>
+              <span class="text-[10px] text-slate-400" id="arrow-${subId}">▸</span>
+            </button>
+            <div id="${subId}" class="hidden p-1 space-y-0.5 bg-white">${listHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      // Nursing Staff
+      const nursesContainer = document.getElementById("sec-nurses");
+      if (state.nurses.length) {
+        nursesContainer.innerHTML = state.nurses.map(n => `
+          <button type="button" onclick="selectActiveUser(${JSON.stringify(n.name).replace(/"/g, '&quot;')})"
+            class="w-full text-left px-2.5 py-1.5 rounded-md text-xs hover:bg-teal-50 hover:text-teal-800 transition ${activeUser === n.name ? 'bg-teal-50 text-teal-800 font-semibold' : 'text-slate-700'}">
+            ${escapeHtml(n.name)}
+          </button>
+        `).join("");
+      } else {
+        nursesContainer.innerHTML = `<div class="px-2.5 py-1.5 text-[11px] text-slate-400 italic">No nurses added yet</div>`;
+      }
+
+      document.getElementById("activeUserLabel").textContent = activeUser || "Select User";
     }
 
     document.addEventListener("click", (e) => {
       const container = document.getElementById("userDropdownContainer");
       const menu = document.getElementById("userDropdownMenu");
-      if (container && !container.contains(e.target)) {
+      if (container && menu && !container.contains(e.target)) {
         menu.classList.add("hidden");
       }
     });
 
-    function buildUserDropdown() {
-      const internBox = document.getElementById("sec-interns");
-      internBox.innerHTML = Object.entries(INTERN_SUBGROUPS).map(([grp, names]) => {
-        const gid = "sub-" + grp.replace(/\s+/g, "-");
-        return `
-          <div class="border border-slate-100 rounded-md overflow-hidden">
-            <button type="button" onclick="toggleSection('${gid}', event)"
-              class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <span>${grp} (${names.length})</span>
-              <span id="arrow-${gid}">▸</span>
-            </button>
-            <div id="${gid}" class="hidden pl-2 pr-1 pb-1 space-y-0.5 bg-slate-50/50">
-              ${names.map(n => `
-                <button type="button" onclick="selectUser('${n.replace(/'/g, "\\'")}', event)"
-                  class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
-                  ${n}
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        `;
-      }).join("");
+    // ---------- Rendering Patients & Alerts ----------
+    function renderPatients() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const filtered = state.patients.filter(p =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.bed.toLowerCase().includes(q) ||
+        p.diagnosis.toLowerCase().includes(q)
+      );
 
-      const docBox = document.getElementById("sec-doctors");
-      docBox.innerHTML = DOCTOR_RANKS.map(rank => {
-        const list = state.doctors.filter(d => d.role === rank);
-        const rid = "rank-" + rank.replace(/\s+/g, "-");
-        return `
-          <div class="border border-slate-100 rounded-md overflow-hidden">
-            <button type="button" onclick="toggleSection('${rid}', event)"
-              class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-              <span>${rank} (${list.length})</span>
-              <span id="arrow-${rid}">▸</span>
-            </button>
-            <div id="${rid}" class="hidden pl-2 pr-1 pb-1 space-y-0.5 bg-slate-50/50">
-              ${list.length ? list.map(d => `
-                <button type="button" onclick="selectUser('Dr. ${d.name.replace(/'/g, "\\'")}', event)"
-                  class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
-                  Dr. ${d.name}
-                </button>
-              `).join("") : `<div class="px-2 py-1 text-[11px] text-slate-400 italic">No staff added yet</div>`}
-            </div>
-          </div>
-        `;
-      }).join("");
+      document.getElementById("patientCount").textContent = `${filtered.length} ${filtered.length === 1 ? "patient" : "patients"}`;
 
-      const nurseBox = document.getElementById("sec-nurses");
-      nurseBox.innerHTML = state.nurses.length
-        ? state.nurses.map(n => `
-            <button type="button" onclick="selectUser('RN ${n.name.replace(/'/g, "\\'")}', event)"
-              class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
-              RN ${n.name}
-            </button>
-          `).join("")
-        : `<div class="px-2 py-1 text-[11px] text-slate-400 italic">No nurses added yet</div>`;
-
-      if (activeUser) {
-        document.getElementById("activeUserLabel").textContent = activeUser;
-      }
-    }
-
-    // ---------- Modals & Admin ----------
-    function closeModal(id) {
-      document.getElementById(id).classList.add("hidden");
-    }
-
-    function openAddPatientModal() {
-      document.getElementById("addPatientModal").classList.remove("hidden");
-    }
-
-    function openAdminLoginModal() {
-      document.getElementById("userDropdownMenu").classList.add("hidden");
-      document.getElementById("adminLoginError").classList.add("hidden");
-      document.getElementById("adminPinInput").value = "";
-      document.getElementById("adminLoginModal").classList.remove("hidden");
-    }
-
-    function handleAdminLogin(e) {
-      e.preventDefault();
-      const pin = document.getElementById("adminPinInput").value.trim();
-      if (pin === MAIN_ADMIN_PIN) {
-        adminRole = "main";
-        activateAdminUI("Main Admin");
-      } else {
-        const co = state.coAdmins.find(c => c.pin === pin);
-        if (co) {
-          adminRole = "co";
-          activateAdminUI("Co-Admin: " + co.name);
-        } else {
-          document.getElementById("adminLoginError").classList.remove("hidden");
-          return;
+      // Alerts Banner (latest reading per patient)
+      const allAlerts = [];
+      state.patients.forEach(p => {
+        const sorted = getSortedVitals(p);
+        const latest = sorted[sorted.length - 1];
+        const a = getVitalAlertsForEntry(latest);
+        if (a.length) {
+          allAlerts.push({ patient: p, alerts: a });
         }
+      });
+
+      const alertsBanner = document.getElementById("alertsBanner");
+      const alertsList = document.getElementById("alertsList");
+      const alertCountBadge = document.getElementById("alertCountBadge");
+      if (allAlerts.length) {
+        alertsBanner.classList.remove("hidden");
+        alertCountBadge.textContent = String(allAlerts.length);
+        alertsList.innerHTML = allAlerts.map(item => `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span><strong>${escapeHtml(item.patient.bed)} — ${escapeHtml(item.patient.name)}:</strong> ${escapeHtml(item.alerts.join(" • "))}</span>
+            <button type="button" onclick="openPatientDetail('${escapeHtml(item.patient.id)}')" class="underline font-semibold hover:text-rose-950">View</button>
+          </div>
+        `).join("");
+      } else {
+        alertsBanner.classList.add("hidden");
       }
-      closeModal("adminLoginModal");
-    }
 
-    function activateAdminUI(label) {
-      const btn = document.getElementById("adminBadgeBtn");
-      btn.textContent = label;
-      btn.classList.remove("hidden");
-      document.getElementById("coAdminSection").classList.toggle("hidden", adminRole !== "main");
-      renderCoAdmins();
-      if (currentPatientId && !document.getElementById("patientDetailModal").classList.contains("hidden")) {
-        renderPatientDetail(currentPatientId);
-      }
-    }
-
-    function logoutAdmin() {
-      adminRole = null;
-      document.getElementById("adminBadgeBtn").classList.add("hidden");
-      closeModal("adminPanelModal");
-      if (currentPatientId && !document.getElementById("patientDetailModal").classList.contains("hidden")) {
-        renderPatientDetail(currentPatientId);
-      }
-    }
-
-    function openAdminPanel() {
-      if (!isAdmin()) return;
-      renderCoAdmins();
-      document.getElementById("adminPanelModal").classList.remove("hidden");
-    }
-
-    function handleAddStaff(e) {
-      e.preventDefault();
-      const name = document.getElementById("newStaffName").value.trim();
-      const role = document.getElementById("newStaffRole").value;
-      if (!name) return;
-      if (role === "Nurse") state.nurses.push({ id: Date.now(), name });
-      else state.doctors.push({ id: Date.now(), name, role });
-      saveState();
-      buildUserDropdown();
-      document.getElementById("newStaffName").value = "";
-    }
-
-    function handleAddCoAdmin(e) {
-      e.preventDefault();
-      const name = document.getElementById("coAdminName").value.trim();
-      const pin = document.getElementById("coAdminPin").value.trim();
-      if (!name || !pin) return;
-      state.coAdmins.push({ id: Date.now(), name, pin });
-      saveState();
-      document.getElementById("coAdminName").value = "";
-      document.getElementById("coAdminPin").value = "";
-      renderCoAdmins();
-    }
-
-    function removeCoAdmin(id) {
-      state.coAdmins = state.coAdmins.filter(c => c.id !== id);
-      saveState();
-      renderCoAdmins();
-    }
-
-    function renderCoAdmins() {
-      const el = document.getElementById("coAdminsList");
-      if (!state.coAdmins.length) {
-        el.innerHTML = `<div class="text-amber-700 italic">No Co-Admins added.</div>`;
+      const grid = document.getElementById("patientsGrid");
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-slate-500 text-sm">
+            No patients found. Click <strong>+ Admit Patient</strong> to add a new patient.
+          </div>
+        `;
         return;
       }
-      el.innerHTML = state.coAdmins.map(c => `
-        <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-amber-200">
-          <span><strong>${c.name}</strong> — PIN: <code class="bg-amber-50 px-1 rounded">${c.pin}</code></span>
-          <button onclick="removeCoAdmin(${c.id})" class="text-rose-600 hover:underline text-xs">Remove</button>
-        </div>
-      `).join("");
+
+      grid.innerHTML = filtered.map(p => {
+        const sorted = getSortedVitals(p);
+        const latest = sorted[sorted.length - 1];
+        const alerts = getVitalAlertsForEntry(latest);
+        const hasAlert = alerts.length > 0;
+        return `
+          <div class="bg-white rounded-2xl border ${hasAlert ? 'border-rose-300 ring-1 ring-rose-100' : 'border-slate-200'} p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <div>
+                  <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-100 mb-1">${escapeHtml(p.bed)}</span>
+                  <h3 class="font-bold text-slate-900 leading-snug">${escapeHtml(p.name)}</h3>
+                </div>
+                <span class="text-xs text-slate-500 font-medium">${escapeHtml(p.age)} yrs</span>
+              </div>
+              <p class="text-xs text-slate-600 mb-3">${escapeHtml(p.diagnosis)}</p>
+
+              ${hasAlert ? `
+                <div class="mb-3 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700">
+                  Alert: ${escapeHtml(alerts.join(" • "))}
+                </div>
+              ` : ""}
+
+              ${latest ? `
+                <div class="grid grid-cols-3 gap-1.5 text-[11px] bg-slate-50 border border-slate-100 rounded-xl p-2.5">
+                  <div><span class="text-slate-400 block">BP</span><strong class="text-slate-800">${escapeHtml(latest.bp || "-")}</strong></div>
+                  <div><span class="text-slate-400 block">HR</span><strong class="text-slate-800">${latest.hr ?? "-"}</strong></div>
+                  <div><span class="text-slate-400 block">Temp</span><strong class="text-slate-800">${latest.temp ?? "-"}</strong></div>
+                  <div><span class="text-slate-400 block">RR</span><strong class="text-slate-800">${latest.rr ?? "-"}</strong></div>
+                  <div><span class="text-slate-400 block">SpO2</span><strong class="text-slate-800">${latest.spo2 ?? "-"}${latest.spo2 ? "%" : ""}</strong></div>
+                  <div><span class="text-slate-400 block">UOP</span><strong class="text-slate-800">${latest.uop ?? "-"}</strong></div>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-1.5">Last logged: ${escapeHtml(formatDateTime(latest.timestamp))} by ${escapeHtml(latest.by || "Staff")}</div>
+              ` : `
+                <div class="text-xs text-slate-400 italic bg-slate-50 rounded-xl p-3">No vitals logged yet.</div>
+              `}
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="openPatientDetail('${escapeHtml(p.id)}')"
+                class="flex-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+                View Flow Sheet
+              </button>
+              <button type="button" onclick="openLogVitalsModal('${escapeHtml(p.id)}')"
+                class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition">
+                + Vitals
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
-    // ---------- Patients, Meds & Vitals ----------
-    function handleAddPatient(e) {
-      e.preventDefault();
+    // ---------- Admit Patient ----------
+    function openAddPatientModal() {
+      document.getElementById("pName").value = "";
+      document.getElementById("pBed").value = "";
+      document.getElementById("pAge").value = "";
+      document.getElementById("pDiagnosis").value = "";
+      openModal("addPatientModal");
+    }
+
+    function handleAddPatient(event) {
+      event.preventDefault();
       const patient = {
-        id: "p_" + Date.now(),
+        id: "p-" + Date.now(),
         name: document.getElementById("pName").value.trim(),
         bed: document.getElementById("pBed").value.trim(),
-        age: document.getElementById("pAge").value,
+        age: Number(document.getElementById("pAge").value),
         diagnosis: document.getElementById("pDiagnosis").value.trim(),
+        admittedAt: new Date().toISOString(),
         meds: [],
         vitals: []
       };
       state.patients.unshift(patient);
       saveState();
       closeModal("addPatientModal");
-      e.target.reset();
       renderPatients();
+      showToast(`${patient.name} admitted.`);
     }
 
-    function handleAddMedication(e) {
-      e.preventDefault();
-      const input = document.getElementById("newMedInput");
-      const med = input.value.trim();
-      const p = state.patients.find(x => x.id === currentPatientId);
-      if (!med || !p) return;
-      p.meds = p.meds || [];
-      p.meds.push(med);
-      saveState();
-      input.value = "";
-      renderMeds(p);
+    // ---------- Patient Detail, Meds, SVG Trend Chart, Flow Sheet ----------
+    function openPatientDetail(patientId) {
+      currentPatientId = patientId;
+      const p = state.patients.find(x => x.id === patientId);
+      if (!p) return;
+
+      document.getElementById("detailName").textContent = p.name;
+      document.getElementById("detailMeta").textContent = `${p.bed} • ${p.age} yrs • ${p.diagnosis}`;
+
+      renderMedications(p);
+      renderTrendChart(p);
+      renderFlowSheet(p);
+      openModal("patientDetailModal");
     }
 
-    function removeMedication(idx) {
-      const p = state.patients.find(x => x.id === currentPatientId);
-      if (!p || !p.meds) return;
-      p.meds.splice(idx, 1);
-      saveState();
-      renderMeds(p);
-    }
-
-    function renderMeds(p) {
-      const box = document.getElementById("medsList");
-      const meds = p.meds || [];
+    function renderMedications(patient) {
+      const list = document.getElementById("medsList");
+      const meds = patient.meds || [];
       if (!meds.length) {
-        box.innerHTML = `<span class="text-slate-400 italic">No active medications recorded.</span>`;
+        list.innerHTML = `<span class="text-teal-700/70 italic">No active medications listed.</span>`;
         return;
       }
-      box.innerHTML = meds.map((m, i) => `
+      list.innerHTML = meds.map((med, idx) => `
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-teal-200 text-teal-900 font-medium">
-          ${m}
-          <button type="button" onclick="removeMedication(${i})" class="text-rose-500 hover:text-rose-700 font-bold">&times;</button>
+          ${escapeHtml(med)}
+          <button type="button" onclick="removeMedication(${idx})" class="text-teal-400 hover:text-rose-600 font-bold leading-none">&times;</button>
         </span>
       `).join("");
     }
 
-    function checkAlertsForEntry(v) {
-      const alerts = [];
-      if (v.bp && v.bp.includes("/")) {
-        const [sbp, dbp] = v.bp.split("/").map(Number);
-        if (sbp >= 140 || dbp >= 90) alerts.push(`High BP (${v.bp})`);
-        if (sbp < 90) alerts.push(`Low BP (${v.bp})`);
-      }
-      if (v.hr && (Number(v.hr) > 100 || Number(v.hr) < 60)) alerts.push(`HR ${v.hr} bpm`);
-      if (v.temp && (Number(v.temp) >= 38.0 || Number(v.temp) < 36.0)) alerts.push(`Temp ${v.temp}°C`);
-      if (v.rr && (Number(v.rr) > 22 || Number(v.rr) < 12)) alerts.push(`RR ${v.rr}/min`);
-      if (v.spo2 && Number(v.spo2) < 95) alerts.push(`SpO2 ${v.spo2}%`);
-      if (v.uop !== "" && v.uop !== undefined && Number(v.uop) < 30) alerts.push(`Low UOP (${v.uop} mL/hr)`);
-      return alerts;
-    }
-
-    function renderPatients() {
-      const q = document.getElementById("searchInput").value.toLowerCase();
-      const filtered = state.patients.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        p.bed.toLowerCase().includes(q) ||
-        p.diagnosis.toLowerCase().includes(q)
-      );
-
-      document.getElementById("patientCount").textContent = `${filtered.length} patient(s)`;
-
-      const allAlerts = [];
-      const grid = document.getElementById("patientsGrid");
-      if (!filtered.length) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-2xl">No patients admitted yet. Click "+ Admit Patient" to start.</div>`;
-      } else {
-        grid.innerHTML = filtered.map(p => {
-          const sorted = [...p.vitals].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-          const latest = sorted[0];
-          const alerts = latest ? checkAlertsForEntry(latest) : [];
-          if (alerts.length) {
-            allAlerts.push(`<strong>${p.bed} — ${p.name}:</strong> ${alerts.join(", ")}`);
-          }
-          return `
-            <div onclick="openPatientDetail('${p.id}')" class="cursor-pointer bg-white rounded-2xl border ${alerts.length ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'} p-4 shadow-sm hover:shadow-md transition">
-              <div class="flex items-start justify-between mb-2">
-                <div>
-                  <span class="inline-block px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-bold mb-1">${p.bed}</span>
-                  <h3 class="font-bold text-slate-900 text-base">${p.name}</h3>
-                  <p class="text-xs text-slate-500">${p.age} yrs &bull; ${p.diagnosis}</p>
-                </div>
-                ${alerts.length ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">ALERT</span>` : ""}
-              </div>
-              ${latest ? `
-                <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
-                  <div><span class="text-slate-400">BP:</span> <strong>${latest.bp || '-'}</strong></div>
-                  <div><span class="text-slate-400">HR:</span> <strong>${latest.hr || '-'}</strong></div>
-                  <div><span class="text-slate-400">T:</span> <strong>${latest.temp || '-'}</strong></div>
-                </div>
-              ` : `<p class="text-xs text-slate-400 mt-3 pt-3 border-t border-slate-100 italic">No vitals logged yet</p>`}
-            </div>
-          `;
-        }).join("");
-      }
-
-      const banner = document.getElementById("alertsBanner");
-      if (allAlerts.length) {
-        banner.classList.remove("hidden");
-        document.getElementById("alertCountBadge").textContent = allAlerts.length;
-        document.getElementById("alertsList").innerHTML = allAlerts.map(a => `<div>&bull; ${a}</div>`).join("");
-      } else {
-        banner.classList.add("hidden");
-      }
-    }
-
-    function openPatientDetail(id) {
-      currentPatientId = id;
-      renderPatientDetail(id);
-      document.getElementById("patientDetailModal").classList.remove("hidden");
-    }
-
-    function renderPatientDetail(id) {
-      const p = state.patients.find(x => x.id === id);
+    function handleAddMedication(event) {
+      event.preventDefault();
+      const input = document.getElementById("newMedInput");
+      const val = input.value.trim();
+      if (!val || !currentPatientId) return;
+      const p = state.patients.find(x => x.id === currentPatientId);
       if (!p) return;
-      document.getElementById("detailName").textContent = p.name;
-      document.getElementById("detailMeta").textContent = `${p.bed} • ${p.age} yrs • ${p.diagnosis}`;
-      renderMeds(p);
-
-      const asc = [...p.vitals].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      const desc = [...asc].reverse();
-
-      renderTrendChart(asc);
-
-      const tbody = document.getElementById("flowSheetBody");
-      if (!desc.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400 italic">No entries recorded yet.</td></tr>`;
-      } else {
-        tbody.innerHTML = desc.map(v => {
-          const dt = new Date(v.timestamp).toLocaleString();
-          const adjusted = v.adjusted ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Adjusted Time</span>` : "";
-          const editBtn = isAdmin()
-            ? `<button onclick="openEditVitalsModal('${p.id}', '${v.id}')" title="Edit Entry / Time" class="text-teal-600 hover:text-teal-800 font-bold">✎</button>`
-            : `<span class="text-slate-300">-</span>`;
-          return `
-            <tr class="hover:bg-slate-50">
-              <td class="p-2.5 whitespace-nowrap">${dt}${adjusted}</td>
-              <td class="p-2.5">${v.bp || '-'}</td>
-              <td class="p-2.5">${v.hr || '-'}</td>
-              <td class="p-2.5">${v.temp || '-'}</td>
-              <td class="p-2.5">${v.rr || '-'}</td>
-              <td class="p-2.5">${v.spo2 || '-'}</td>
-              <td class="p-2.5">${v.uop || '-'}</td>
-              <td class="p-2.5 max-w-[180px] truncate" title="${(v.note || '').replace(/"/g, '&quot;')}">${v.note || '-'}</td>
-              <td class="p-2.5 whitespace-nowrap text-slate-500">${v.by || 'Staff'}</td>
-              <td class="p-2.5 text-center">${editBtn}</td>
-            </tr>
-          `;
-        }).join("");
-      }
+      p.meds = p.meds || [];
+      p.meds.push(val);
+      input.value = "";
+      saveState();
+      renderMedications(p);
+      showToast("Medication added.");
     }
 
-    function renderTrendChart(entries) {
-      const box = document.getElementById("trendChartContainer");
-      const pts = entries.filter(e => (e.bp && e.bp.includes("/")) || e.hr);
-      if (pts.length < 2) {
-        box.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 italic">Log at least 2 readings to display trend chart</div>`;
+    function removeMedication(index) {
+      const p = state.patients.find(x => x.id === currentPatientId);
+      if (!p || !Array.isArray(p.meds)) return;
+      p.meds.splice(index, 1);
+      saveState();
+      renderMedications(p);
+    }
+
+    function renderTrendChart(patient) {
+      const container = document.getElementById("trendChartContainer");
+      const sorted = getSortedVitals(patient);
+      const points = sorted.map(v => ({
+        label: new Date(v.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        sbp: parseBP(v.bp).sbp,
+        hr: v.hr !== "" && v.hr !== null && v.hr !== undefined ? Number(v.hr) : null
+      })).filter(pt => pt.sbp !== null || pt.hr !== null);
+
+      if (!points.length) {
+        container.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 italic">Log vitals with BP or HR to view trend chart.</div>`;
         return;
       }
-      const W = 640, H = 160, pad = 28;
-      const sbpVals = pts.map(e => e.bp && e.bp.includes("/") ? Number(e.bp.split("/")[0]) : null);
-      const hrVals = pts.map(e => e.hr ? Number(e.hr) : null);
 
-      const xStep = (W - pad * 2) / (pts.length - 1);
-      const mapY = (val) => H - pad - ((Math.max(40, Math.min(200, val)) - 40) / 160) * (H - pad * 2);
+      const w = 680, h = 160, padL = 36, padR = 16, padT = 16, padB = 26;
+      const innerW = w - padL - padR;
+      const innerH = h - padT - padB;
+      const vals = [];
+      points.forEach(pt => {
+        if (pt.sbp !== null) vals.push(pt.sbp);
+        if (pt.hr !== null) vals.push(pt.hr);
+      });
+      const minY = Math.max(40, Math.floor((Math.min(...vals) - 10) / 10) * 10);
+      const maxY = Math.min(240, Math.ceil((Math.max(...vals) + 10) / 10) * 10);
+      const spanY = Math.max(20, maxY - minY);
 
-      const makePath = (vals) => vals
-        .map((v, i) => v !== null ? `${i === 0 ? 'M' : 'L'} ${pad + i * xStep} ${mapY(v)}` : '')
-        .filter(Boolean).join(" ");
+      const xFor = (i) => points.length === 1 ? padL + innerW / 2 : padL + (i / (points.length - 1)) * innerW;
+      const yFor = (val) => padT + innerH - ((val - minY) / spanY) * innerH;
 
-      box.innerHTML = `
-        <svg viewBox="0 0 ${W} ${H}" class="w-full h-full">
-          <line x1="${pad}" y1="${mapY(140)}" x2="${W - pad}" y2="${mapY(140)}" stroke="#fecdd3" stroke-dasharray="4"/>
-          <line x1="${pad}" y1="${mapY(100)}" x2="${W - pad}" y2="${mapY(100)}" stroke="#e2e8f0" stroke-dasharray="4"/>
-          <path d="${makePath(sbpVals)}" fill="none" stroke="#f43f5e" stroke-width="2.5"/>
-          <path d="${makePath(hrVals)}" fill="none" stroke="#0d9488" stroke-width="2.5"/>
-          ${sbpVals.map((v, i) => v !== null ? `<circle cx="${pad + i * xStep}" cy="${mapY(v)}" r="3.5" fill="#f43f5e"/>` : '').join('')}
-          ${hrVals.map((v, i) => v !== null ? `<circle cx="${pad + i * xStep}" cy="${mapY(v)}" r="3.5" fill="#0d9488"/>` : '').join('')}
+      const buildPath = (key) => {
+        let d = "";
+        points.forEach((pt, i) => {
+          if (pt[key] === null) return;
+          d += (d ? " L " : "M ") + `${xFor(i).toFixed(1)} ${yFor(pt[key]).toFixed(1)}`;
+        });
+        return d;
+      };
+
+      const sbpPath = buildPath("sbp");
+      const hrPath = buildPath("hr");
+      const gridTicks = [minY, Math.round(minY + spanY / 2), maxY];
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-full">
+          ${gridTicks.map(t => `
+            <line x1="${padL}" y1="${yFor(t)}" x2="${w - padR}" y2="${yFor(t)}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+            <text x="${padL - 6}" y="${yFor(t) + 3}" text-anchor="end" font-size="10" fill="#64748b">${t}</text>
+          `).join("")}
+          ${sbpPath ? `<path d="${sbpPath}" fill="none" stroke="#f43f5e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />` : ""}
+          ${hrPath ? `<path d="${hrPath}" fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />` : ""}
+          ${points.map((pt, i) => `
+            ${pt.sbp !== null ? `<circle cx="${xFor(i)}" cy="${yFor(pt.sbp)}" r="3.5" fill="#f43f5e"><title>SBP: ${pt.sbp} (${pt.label})</title></circle>` : ""}
+            ${pt.hr !== null ? `<circle cx="${xFor(i)}" cy="${yFor(pt.hr)}" r="3.5" fill="#0d9488"><title>HR: ${pt.hr} (${pt.label})</title></circle>` : ""}
+            <text x="${xFor(i)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="#64748b">${escapeHtml(pt.label)}</text>
+          `).join("")}
         </svg>
       `;
     }
 
-    function toDatetimeLocalValue(iso) {
-      const d = new Date(iso);
-      const pad = n => String(n).padStart(2, "0");
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
+    function renderFlowSheet(patient) {
+      const customVitals = state.customVitals || [];
+      const customThHtml = customVitals.map(cv =>
+        `<th class="px-3 py-2.5 text-left font-bold text-slate-700 whitespace-nowrap">${escapeHtml(cv.name)}</th>`
+      ).join("");
 
-    function openLogVitalsModal(patientId) {
-      currentPatientId = patientId;
-      document.getElementById("editEntryId").value = "";
-      document.getElementById("logModalTitle").textContent = "Log Vitals / Clinical Note";
-      ["vBP", "vHR", "vTemp", "vRR", "vSpO2", "vUOP", "vNote"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("flowSheetHead").innerHTML = `
+        <tr>
+          <th class="p-2.5 whitespace-nowrap">Date / Time</th>
+          <th class="p-2.5">BP</th>
+          <th class="p-2.5">HR</th>
+          <th class="p-2.5">Temp</th>
+          <th class="p-2.5">RR</th>
+          <th class="p-2.5">SpO2</th>
+          <th class="p-2.5">UOP</th>
+          ${customThHtml}
+          <th class="p-2.5 min-w-[140px]">Note</th>
+          <th class="p-2.5">By</th>
+          <th class="p-2.5 text-center">Edit</th>
+        </tr>
+      `;
 
-      const timeWrap = document.getElementById("customTimeWrapper");
-      if (isAdmin()) {
-        timeWrap.classList.remove("hidden");
-        document.getElementById("vTimestamp").value = toDatetimeLocalValue(new Date().toISOString());
-      } else {
-        timeWrap.classList.add("hidden");
+      const sorted = getSortedVitals(patient);
+      const tbody = document.getElementById("flowSheetBody");
+      if (!sorted.length) {
+        tbody.innerHTML = `<tr><td colspan="${10 + customVitals.length}" class="p-6 text-center text-slate-400 italic">No vital signs recorded yet.</td></tr>`;
+        return;
       }
-      document.getElementById("logVitalsModal").classList.remove("hidden");
+
+      tbody.innerHTML = sorted.map(v => {
+        const alerts = getVitalAlertsForEntry(v);
+        const customTdHtml = customVitals.map(cv =>
+          `<td class="p-2.5 whitespace-nowrap">${escapeHtml((v.custom && v.custom[cv.id]) || "-")}</td>`
+        ).join("");
+        return `
+          <tr class="${alerts.length ? 'bg-rose-50/40' : 'hover:bg-slate-50'}">
+            <td class="p-2.5 whitespace-nowrap font-medium text-slate-800">${escapeHtml(formatDateTime(v.timestamp))}</td>
+            <td class="p-2.5 whitespace-nowrap">${escapeHtml(v.bp || "-")}</td>
+            <td class="p-2.5">${v.hr ?? "-"}</td>
+            <td class="p-2.5">${v.temp ?? "-"}</td>
+            <td class="p-2.5">${v.rr ?? "-"}</td>
+            <td class="p-2.5">${v.spo2 ?? "-"}${v.spo2 ? "%" : ""}</td>
+            <td class="p-2.5">${v.uop ?? "-"}</td>
+            ${customTdHtml}
+            <td class="p-2.5 text-slate-600">${escapeHtml(v.note || "-")}</td>
+            <td class="p-2.5 whitespace-nowrap text-slate-500">${escapeHtml(v.by || "-")}</td>
+            <td class="p-2.5 text-center">
+              <button type="button" onclick="openLogVitalsModal('${escapeHtml(patient.id)}', '${escapeHtml(v.id)}')"
+                class="text-teal-700 hover:underline font-semibold">Edit</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
     }
 
-    function openEditVitalsModal(patientId, entryId) {
-      if (!isAdmin()) return;
+    // ---------- Log / Edit Vitals ----------
+    function openLogVitalsModal(patientId, entryId = null) {
       const p = state.patients.find(x => x.id === patientId);
-      const v = p?.vitals.find(x => x.id === entryId);
-      if (!v) return;
-      currentPatientId = patientId;
-      document.getElementById("editEntryId").value = entryId;
-      document.getElementById("logModalTitle").textContent = "Edit Vitals / Adjust Time";
-      document.getElementById("vBP").value = v.bp || "";
-      document.getElementById("vHR").value = v.hr || "";
-      document.getElementById("vTemp").value = v.temp || "";
-      document.getElementById("vRR").value = v.rr || "";
-      document.getElementById("vSpO2").value = v.spo2 || "";
-      document.getElementById("vUOP").value = v.uop || "";
-      document.getElementById("vNote").value = v.note || "";
-      document.getElementById("customTimeWrapper").classList.remove("hidden");
-      document.getElementById("vTimestamp").value = toDatetimeLocalValue(v.timestamp);
-      document.getElementById("logVitalsModal").classList.remove("hidden");
-    }
-
-    function handleSaveVitals(e) {
-      e.preventDefault();
-      const p = state.patients.find(x => x.id === currentPatientId);
       if (!p) return;
 
-      const editId = document.getElementById("editEntryId").value;
-      const customTimeVal = isAdmin() ? document.getElementById("vTimestamp").value : "";
-      const isoTime = customTimeVal ? new Date(customTimeVal).toISOString() : new Date().toISOString();
+      document.getElementById("vitalsPatientId").value = patientId;
+      document.getElementById("editVitalEntryId").value = entryId || "";
 
+      const customBox = document.getElementById("dynamicCustomVitalsInputs");
+      customBox.innerHTML = (state.customVitals || []).map(cv => `
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">${escapeHtml(cv.name)}</label>
+          <input type="text" data-custom-vital="${escapeHtml(cv.id)}" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+        </div>
+      `).join("");
+
+      const adminTimeBox = document.getElementById("vitalAdminTimestampBox");
+      const timeInput = document.getElementById("vitalTimestampOverrideInput");
+      if (isAdmin()) adminTimeBox.classList.remove("hidden");
+      else adminTimeBox.classList.add("hidden");
+
+      if (entryId) {
+        const entry = (p.vitals || []).find(v => v.id === entryId);
+        if (!entry) return;
+        document.getElementById("logModalTitle").textContent = "Edit Vitals Entry";
+        document.getElementById("vBP").value = entry.bp || "";
+        document.getElementById("vHR").value = entry.hr ?? "";
+        document.getElementById("vTemp").value = entry.temp ?? "";
+        document.getElementById("vRR").value = entry.rr ?? "";
+        document.getElementById("vSpO2").value = entry.spo2 ?? "";
+        document.getElementById("vUOP").value = entry.uop ?? "";
+        document.getElementById("vNote").value = entry.note || "";
+        timeInput.value = toDatetimeLocalValue(entry.timestamp);
+        (state.customVitals || []).forEach(cv => {
+          const inp = customBox.querySelector(`[data-custom-vital="${cv.id}"]`);
+          if (inp) inp.value = (entry.custom && entry.custom[cv.id]) || "";
+        });
+      } else {
+        document.getElementById("logModalTitle").textContent = "Log Vitals / Clinical Note";
+        document.getElementById("vBP").value = "";
+        document.getElementById("vHR").value = "";
+        document.getElementById("vTemp").value = "";
+        document.getElementById("vRR").value = "";
+        document.getElementById("vSpO2").value = "";
+        document.getElementById("vUOP").value = "";
+        document.getElementById("vNote").value = "";
+        timeInput.value = toDatetimeLocalValue(new Date().toISOString());
+      }
+
+      openModal("logVitalsModal");
+    }
+
+    function handleSaveVitals(event) {
+      event.preventDefault();
+      const patientId = document.getElementById("vitalsPatientId").value;
+      const entryId = document.getElementById("editVitalEntryId").value;
+      const p = state.patients.find(x => x.id === patientId);
+      if (!p) return;
+
+      const customData = {};
+      document.querySelectorAll("#dynamicCustomVitalsInputs [data-custom-vital]").forEach(inp => {
+        if (inp.value.trim()) customData[inp.getAttribute("data-custom-vital")] = inp.value.trim();
+      });
+
+      const overrideVal = document.getElementById("vitalTimestampOverrideInput").value;
       const payload = {
         bp: document.getElementById("vBP").value.trim(),
-        hr: document.getElementById("vHR").value.trim(),
-        temp: document.getElementById("vTemp").value.trim(),
-        rr: document.getElementById("vRR").value.trim(),
-        spo2: document.getElementById("vSpO2").value.trim(),
-        uop: document.getElementById("vUOP").value.trim(),
+        hr: document.getElementById("vHR").value === "" ? "" : Number(document.getElementById("vHR").value),
+        temp: document.getElementById("vTemp").value === "" ? "" : Number(document.getElementById("vTemp").value),
+        rr: document.getElementById("vRR").value === "" ? "" : Number(document.getElementById("vRR").value),
+        spo2: document.getElementById("vSpO2").value === "" ? "" : Number(document.getElementById("vSpO2").value),
+        uop: document.getElementById("vUOP").value === "" ? "" : Number(document.getElementById("vUOP").value),
         note: document.getElementById("vNote").value.trim(),
-        timestamp: isoTime,
-        by: activeUser || (isAdmin() ? "Admin" : "Staff"),
-        adjusted: isAdmin() && Boolean(customTimeVal)
+        custom: customData
       };
 
-      if (editId) {
-        const idx = p.vitals.findIndex(x => x.id === editId);
-        if (idx !== -1) p.vitals[idx] = { ...p.vitals[idx], ...payload, adjusted: true };
+      p.vitals = p.vitals || [];
+      if (entryId) {
+        const idx = p.vitals.findIndex(v => v.id === entryId);
+        if (idx !== -1) {
+          p.vitals[idx] = {
+            ...p.vitals[idx],
+            ...payload,
+            timestamp: (isAdmin() && overrideVal) ? new Date(overrideVal).toISOString() : p.vitals[idx].timestamp
+          };
+        }
+        showToast("Vital entry updated.");
       } else {
-        p.vitals.push({ id: "v_" + Date.now(), ...payload });
+        p.vitals.push({
+          id: "v-" + Date.now(),
+          ...payload,
+          timestamp: (isAdmin() && overrideVal) ? new Date(overrideVal).toISOString() : new Date().toISOString(),
+          by: activeUser || (isAdmin() ? "Admin" : "Staff")
+        });
+        showToast("Vital entry saved.");
       }
 
       saveState();
       closeModal("logVitalsModal");
       renderPatients();
-      renderPatientDetail(p.id);
+      if (currentPatientId === patientId && !document.getElementById("patientDetailModal").classList.contains("hidden")) {
+        renderTrendChart(p);
+        renderFlowSheet(p);
+      }
     }
 
-    // ---------- Custom Print ----------
+    // ---------- Admin & Co-Admin Auth ----------
+    function openAdminLoginModal() {
+      document.getElementById("userDropdownMenu").classList.add("hidden");
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminLoginError").classList.add("hidden");
+      openModal("adminLoginModal");
+    }
+
+    function handleAdminLogin(event) {
+      event.preventDefault();
+      const pin = document.getElementById("adminPinInput").value.trim();
+      const err = document.getElementById("adminLoginError");
+
+      if (pin === MAIN_ADMIN_PIN) {
+        adminRole = "main";
+        closeModal("adminLoginModal");
+        updateAdminUI();
+        showToast("Logged in as Main Admin.");
+        return;
+      }
+
+      const co = (state.coAdmins || []).find(c => c.pin === pin);
+      if (co) {
+        adminRole = "co";
+        closeModal("adminLoginModal");
+        updateAdminUI();
+        showToast(`Logged in as Co-Admin (${co.name}).`);
+        return;
+      }
+
+      err.classList.remove("hidden");
+    }
+
+    function updateAdminUI() {
+      const badge = document.getElementById("adminBadgeBtn");
+      if (isAdmin()) {
+        badge.classList.remove("hidden");
+        badge.textContent = adminRole === "main" ? "Main Admin" : "Co-Admin Mode";
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function logoutAdmin() {
+      adminRole = null;
+      updateAdminUI();
+      closeModal("adminPanelModal");
+      showToast("Admin mode locked.");
+    }
+
+    function openAdminPanel() {
+      const coSection = document.getElementById("coAdminSection");
+      if (adminRole === "main") {
+        coSection.classList.remove("hidden");
+        renderCoAdminsList();
+      } else {
+        coSection.classList.add("hidden");
+      }
+      openModal("adminPanelModal");
+    }
+
+    function handleAddStaff(event) {
+      event.preventDefault();
+      const name = document.getElementById("newStaffName").value.trim();
+      const role = document.getElementById("newStaffRole").value;
+      if (!name) return;
+
+      if (role === "Nurse") state.nurses.push({ name, role });
+      else state.doctors.push({ name, role });
+
+      document.getElementById("newStaffName").value = "";
+      saveState();
+      buildUserDropdown();
+      showToast(`${name} added to ${role}.`);
+    }
+
+    function handleAddCoAdmin(event) {
+      event.preventDefault();
+      if (adminRole !== "main") return;
+      const name = document.getElementById("coAdminName").value.trim();
+      const pin = document.getElementById("coAdminPin").value.trim();
+      if (!name || !pin) return;
+
+      state.coAdmins = state.coAdmins || [];
+      if (pin === MAIN_ADMIN_PIN || state.coAdmins.some(c => c.pin === pin)) {
+        showToast("That PIN is already in use.");
+        return;
+      }
+      state.coAdmins.push({ name, pin });
+      document.getElementById("coAdminName").value = "";
+      document.getElementById("coAdminPin").value = "";
+      saveState();
+      renderCoAdminsList();
+      showToast(`Co-Admin ${name} added.`);
+    }
+
+    function removeCoAdmin(idx) {
+      state.coAdmins.splice(idx, 1);
+      saveState();
+      renderCoAdminsList();
+    }
+
+    function renderCoAdminsList() {
+      const list = document.getElementById("coAdminsList");
+      const items = state.coAdmins || [];
+      if (!items.length) {
+        list.innerHTML = `<div class="text-amber-800/70 italic">No Co-Admins added yet.</div>`;
+        return;
+      }
+      list.innerHTML = items.map((c, i) => `
+        <div class="flex items-center justify-between bg-white border border-amber-200 rounded-lg px-2.5 py-1.5">
+          <span><strong>${escapeHtml(c.name)}</strong> &bull; PIN: <span class="font-mono">${escapeHtml(c.pin)}</span></span>
+          <button type="button" onclick="removeCoAdmin(${i})" class="text-rose-600 hover:underline font-semibold">Remove</button>
+        </div>
+      `).join("");
+    }
+
+    // ---------- Print Handover ----------
     function openPrintModal() {
-      document.getElementById("printModal").classList.remove("hidden");
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById("printFrom").value = "";
+      document.getElementById("printTo").value = today;
+      openModal("printModal");
     }
 
     function executePrint() {
-      const from = document.getElementById("printFrom").value ? new Date(document.getElementById("printFrom").value) : null;
-      const to = document.getElementById("printTo").value ? new Date(document.getElementById("printTo").value + "T23:59:59") : null;
+      const fromVal = document.getElementById("printFrom").value;
+      const toVal = document.getElementById("printTo").value;
       const incVitals = document.getElementById("printIncVitals").checked;
       const incNotes = document.getElementById("printIncNotes").checked;
       const incMeds = document.getElementById("printIncMeds").checked;
 
-      const printArea = document.getElementById("printArea");
-      printArea.innerHTML = `
-        <h1 class="text-xl font-bold mb-1">OB/GYN Inpatient Ward Handover Sheet</h1>
-        <p class="text-xs text-slate-500 mb-4">Generated: ${new Date().toLocaleString()}</p>
+      const fromDate = fromVal ? new Date(fromVal + "T00:00:00") : null;
+      const toDate = toVal ? new Date(toVal + "T23:59:59") : null;
+
+      const area = document.getElementById("printArea");
+      area.innerHTML = `
+        <div class="mb-6 border-b border-slate-300 pb-3">
+          <h1 class="text-xl font-bold">OB/GYN Inpatient Ward Handover — Ali Shata</h1>
+          <p class="text-xs text-slate-600">Printed: ${escapeHtml(new Date().toLocaleString())} ${fromVal || toVal ? `| Filter: ${escapeHtml(fromVal || "Start")} to ${escapeHtml(toVal || "Now")}` : ""}</p>
+        </div>
         ${state.patients.map(p => {
-          const rows = [...p.vitals]
-            .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
-            .filter(v => {
-              const t = new Date(v.timestamp);
-              if (from && t < from) return false;
-              if (to && t > to) return false;
-              return true;
-            });
+          const rows = getSortedVitals(p).filter(v => {
+            const dt = new Date(v.timestamp);
+            if (fromDate && dt < fromDate) return false;
+            if (toDate && dt > toDate) return false;
+            return true;
+          });
           return `
-            <div class="mb-6 border border-slate-300 rounded-lg p-3">
-              <div class="font-bold text-sm mb-1">${p.bed} — ${p.name} (${p.age} yrs) | ${p.diagnosis}</div>
-              ${incMeds && (p.meds || []).length ? `<div class="text-[11px] mb-2"><strong>Active Meds:</strong> ${p.meds.join(", ")}</div>` : ""}
-              ${incVitals ? `
-                <table class="w-full text-[11px] border-collapse border border-slate-200 mt-2">
+            <div class="mb-6 pb-4 border-b border-slate-200">
+              <h2 class="text-base font-bold">${escapeHtml(p.bed)} — ${escapeHtml(p.name)} (${escapeHtml(p.age)} yrs)</h2>
+              <p class="text-xs text-slate-700 mb-2"><strong>Diagnosis:</strong> ${escapeHtml(p.diagnosis)}</p>
+              ${incMeds ? `<p class="text-xs mb-2"><strong>Active Medications:</strong> ${escapeHtml((p.meds || []).join(", ") || "None")}</p>` : ""}
+              ${(incVitals || incNotes) && rows.length ? `
+                <table class="w-full text-[11px] border-collapse border border-slate-300">
                   <thead>
                     <tr class="bg-slate-100">
-                      <th class="border border-slate-200 p-1">Time</th>
-                      <th class="border border-slate-200 p-1">BP</th>
-                      <th class="border border-slate-200 p-1">HR</th>
-                      <th class="border border-slate-200 p-1">Temp</th>
-                      <th class="border border-slate-200 p-1">RR</th>
-                      <th class="border border-slate-200 p-1">SpO2</th>
-                      <th class="border border-slate-200 p-1">UOP</th>
-                      ${incNotes ? `<th class="border border-slate-200 p-1">Note</th>` : ""}
+                      <th class="border border-slate-300 p-1.5 text-left">Date/Time</th>
+                      ${incVitals ? `
+                        <th class="border border-slate-300 p-1.5">BP</th>
+                        <th class="border border-slate-300 p-1.5">HR</th>
+                        <th class="border border-slate-300 p-1.5">Temp</th>
+                        <th class="border border-slate-300 p-1.5">RR</th>
+                        <th class="border border-slate-300 p-1.5">SpO2</th>
+                        <th class="border border-slate-300 p-1.5">UOP</th>
+                      ` : ""}
+                      ${incNotes ? `<th class="border border-slate-300 p-1.5 text-left">Note</th>` : ""}
+                      <th class="border border-slate-300 p-1.5 text-left">By</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${rows.map(v => `
                       <tr>
-                        <td class="border border-slate-200 p-1">${new Date(v.timestamp).toLocaleString()}</td>
-                        <td class="border border-slate-200 p-1">${v.bp || '-'}</td>
-                        <td class="border border-slate-200 p-1">${v.hr || '-'}</td>
-                        <td class="border border-slate-200 p-1">${v.temp || '-'}</td>
-                        <td class="border border-slate-200 p-1">${v.rr || '-'}</td>
-                        <td class="border border-slate-200 p-1">${v.spo2 || '-'}</td>
-                        <td class="border border-slate-200 p-1">${v.uop || '-'}</td>
-                        ${incNotes ? `<td class="border border-slate-200 p-1">${v.note || '-'}</td>` : ""}
+                        <td class="border border-slate-300 p-1.5 whitespace-nowrap">${escapeHtml(formatDateTime(v.timestamp))}</td>
+                        ${incVitals ? `
+                          <td class="border border-slate-300 p-1.5 text-center">${escapeHtml(v.bp || "-")}</td>
+                          <td class="border border-slate-300 p-1.5 text-center">${v.hr ?? "-"}</td>
+                          <td class="border border-slate-300 p-1.5 text-center">${v.temp ?? "-"}</td>
+                          <td class="border border-slate-300 p-1.5 text-center">${v.rr ?? "-"}</td>
+                          <td class="border border-slate-300 p-1.5 text-center">${v.spo2 ?? "-"}</td>
+                          <td class="border border-slate-300 p-1.5 text-center">${v.uop ?? "-"}</td>
+                        ` : ""}
+                        ${incNotes ? `<td class="border border-slate-300 p-1.5">${escapeHtml(v.note || "-")}</td>` : ""}
+                        <td class="border border-slate-300 p-1.5 whitespace-nowrap">${escapeHtml(v.by || "-")}</td>
                       </tr>
                     `).join("")}
                   </tbody>
@@ -1123,18 +1438,19 @@
           `;
         }).join("")}
       `;
-      printArea.classList.remove("hidden");
+
       closeModal("printModal");
       window.print();
-      printArea.classList.add("hidden");
     }
 
-    // Init
-    buildUserDropdown();
-    renderPatients();
-    if (findLegacyData()) {
-      importLegacyState();
-    }
+    // ---------- Initialize ----------
+    window.addEventListener("DOMContentLoaded", () => {
+      buildUserDropdown();
+      renderPatients();
+      if (findLegacyData()) {
+        document.getElementById("legacyBanner").classList.remove("hidden");
+      }
+    });
   </script>
 </body>
 </html>
