@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OB/GYN Inpatient Ward Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .print-break { page-break-after: always; }
+    }
+    .accordion-content { transition: all 0.2s ease; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen font-sans">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-lg">
+          OG
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">OB/GYN Inpatient Ward Tracker</h1>
+          <p class="text-xs text-slate-500">Clinical Handover &amp; Multi-Vital Monitoring</p>
+        </div>
+      </div>
+
+      <!-- Active User Selector (Non-closing accordion dropdown) -->
+      <div class="flex items-center gap-2 relative" id="userDropdownContainer">
+        <button type="button" id="userDropdownBtn" onclick="toggleUserDropdown(event)"
+          class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald-500" id="activeUserDot"></span>
+          <span id="activeUserLabel">Select User</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <!-- Dropdown Menu -->
+        <div id="userDropdownMenu" class="hidden absolute right-0 top-12 w-80 max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-2">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase px-2 py-1">Select Active Staff</div>
+
+          <!-- Intern Doctors Accordion -->
+          <div class="border border-slate-100 rounded-lg mb-1.5 overflow-hidden">
+            <button type="button" onclick="toggleSection('sec-interns', event)"
+              class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800">
+              <span>Intern Doctors (A–G)</span>
+              <span class="text-xs text-slate-500" id="arrow-sec-interns">▸</span>
+            </button>
+            <div id="sec-interns" class="hidden p-1.5 space-y-1 bg-white"></div>
+          </div>
+
+          <!-- Doctors Accordion -->
+          <div class="border border-slate-100 rounded-lg mb-1.5 overflow-hidden">
+            <button type="button" onclick="toggleSection('sec-doctors', event)"
+              class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800">
+              <span>Doctors (Ranks)</span>
+              <span class="text-xs text-slate-500" id="arrow-sec-doctors">▸</span>
+            </button>
+            <div id="sec-doctors" class="hidden p-1.5 space-y-1 bg-white"></div>
+          </div>
+
+          <!-- Nurses Accordion -->
+          <div class="border border-slate-100 rounded-lg mb-1.5 overflow-hidden">
+            <button type="button" onclick="toggleSection('sec-nurses', event)"
+              class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-sm font-semibold text-slate-800">
+              <span>Nursing Staff</span>
+              <span class="text-xs text-slate-500" id="arrow-sec-nurses">▸</span>
+            </button>
+            <div id="sec-nurses" class="hidden p-1.5 space-y-1 bg-white"></div>
+          </div>
+
+          <div class="border-t border-slate-100 mt-2 pt-2">
+            <button type="button" onclick="openAdminLoginModal()"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+              <span>Admin / Co-Admin Login</span>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="adminBadgeBtn" onclick="openAdminPanel()"
+          class="hidden px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">
+          Admin Mode
+        </button>
+
+        <button type="button" onclick="openAddPatientModal()"
+          class="px-3 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm">
+          + Admit Patient
+        </button>
+
+        <button type="button" onclick="openPrintModal()"
+          class="px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium">
+          Print Handover
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Alerts Banner -->
+    <div id="alertsBanner" class="hidden mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 no-print">
+      <div class="flex items-center justify-between mb-1">
+        <span class="font-bold text-sm">Active Vital Sign Alerts</span>
+        <span id="alertCountBadge" class="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-600 text-white">0</span>
+      </div>
+      <div id="alertsList" class="text-xs space-y-1"></div>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
+      <input type="text" id="searchInput" oninput="renderPatients()" placeholder="Search by name, bed, or diagnosis..."
+        class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span id="patientCount">0 patients</span>
+      </div>
+    </div>
+
+    <!-- Patient Cards Grid -->
+    <div id="patientsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 no-print"></div>
+
+    <!-- Printable Area -->
+    <div id="printArea" class="hidden"></div>
+  </main>
+
+  <!-- Admit Patient Modal -->
+  <div id="addPatientModal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold">Admit New Patient</h2>
+        <button onclick="closeModal('addPatientModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleAddPatient(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Patient Name</label>
+          <input type="text" id="pName" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Bed / Room</label>
+            <input type="text" id="pBed" required placeholder="e.g. Bed 4" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Age (yrs)</label>
+            <input type="number" id="pAge" required min="12" max="100" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Diagnosis / Status</label>
+          <input type="text" id="pDiagnosis" required placeholder="e.g. Post-op CS Day 1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('addPatientModal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700">Admit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Patient Detail Modal (Flow Sheet + Trend Chart + Log Vitals) -->
+  <div id="patientDetailModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-4">
+        <div>
+          <h2 id="detailName" class="text-xl font-bold text-slate-900"></h2>
+          <p id="detailMeta" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openLogVitalsModal(currentPatientId)" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">
+            + Log Vitals / Note
+          </button>
+          <button onclick="closeModal('patientDetailModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+        </div>
+      </div>
+
+      <!-- Interactive Trend Chart (SVG) -->
+      <div class="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide">Systolic BP &amp; HR Trend</h3>
+          <div class="flex gap-3 text-[11px]">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> SBP (mmHg)</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-600 inline-block"></span> HR (bpm)</span>
+          </div>
+        </div>
+        <div id="trendChartContainer" class="w-full h-44"></div>
+      </div>
+
+      <!-- Flow Sheet Table -->
+      <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Chronological Flow Sheet</h3>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+            <tr>
+              <th class="p-2.5">Date / Time</th>
+              <th class="p-2.5">BP</th>
+              <th class="p-2.5">HR</th>
+              <th class="p-2.5">Temp</th>
+              <th class="p-2.5">RR</th>
+              <th class="p-2.5">SpO2</th>
+              <th class="p-2.5">UOP</th>
+              <th class="p-2.5">Note</th>
+              <th class="p-2.5">By</th>
+              <th class="p-2.5 text-center">Edit</th>
+            </tr>
+          </thead>
+          <tbody id="flowSheetBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log / Edit Vitals Modal -->
+  <div id="logVitalsModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="logModalTitle" class="text-base font-bold">Log Vitals / Clinical Note</h2>
+        <button onclick="closeModal('logVitalsModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveVitals(event)" class="space-y-3">
+        <input type="hidden" id="editEntryId" />
+
+        <!-- Admin / Co-Admin Custom Date & Time Picker -->
+        <div id="customTimeWrapper" class="hidden p-3 rounded-lg bg-amber-50 border border-amber-200">
+          <label class="block text-xs font-bold text-amber-800 mb-1">Entry Date &amp; Time (Admin / Co-Admin Override)</label>
+          <input type="datetime-local" id="vTimestamp" class="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-lg text-sm" />
+          <p class="text-[10px] text-amber-700 mt-1">You can backdate or adjust the exact timestamp for this entry.</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">BP (e.g. 120/80)</label>
+            <input type="text" id="vBP" placeholder="120/80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">HR (bpm)</label>
+            <input type="number" id="vHR" placeholder="80" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Temp (°C)</label>
+            <input type="number" step="0.1" id="vTemp" placeholder="37.0" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">RR (/min)</label>
+            <input type="number" id="vRR" placeholder="16" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">SpO2 (%)</label>
+            <input type="number" id="vSpO2" placeholder="98" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">UOP (mL/hr)</label>
+            <input type="number" id="vUOP" placeholder="50" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Clinical Note</label>
+          <textarea id="vNote" rows="2" placeholder="Optional assessment or action..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('logVitalsModal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold">Admin / Co-Admin Login</h2>
+        <button onclick="closeModal('adminLoginModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Enter PIN</label>
+          <input type="password" id="adminPinInput" required placeholder="Enter PIN" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm tracking-widest" />
+        </div>
+        <div id="adminLoginError" class="hidden text-xs text-rose-600 font-medium">Invalid PIN.</div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('adminLoginModal')" class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 text-sm font-semibold bg-slate-900 text-white rounded-lg">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Management Panel -->
+  <div id="adminPanelModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <div>
+          <h2 class="text-base font-bold">Admin &amp; Co-Admin Settings</h2>
+          <p class="text-xs text-slate-500">Manage staff lists and Co-Admin PINs</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="logoutAdmin()" class="px-2.5 py-1 text-xs rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50">Logout Admin</button>
+          <button onclick="closeModal('adminPanelModal')" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+        </div>
+      </div>
+
+      <!-- Add Doctor / Nurse -->
+      <div class="mb-5 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+        <h3 class="text-xs font-bold text-slate-700 mb-2">Add Staff Member (Doctors / Nurses)</h3>
+        <form onsubmit="handleAddStaff(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="newStaffName" required placeholder="Full Name (English)" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white" />
+          <select id="newStaffRole" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm bg-white">
+            <option value="Resident">Doctor — Resident</option>
+            <option value="Assistant Lecturer">Doctor — Assistant Lecturer</option>
+            <option value="Lecturer">Doctor — Lecturer</option>
+            <option value="Assistant Professor">Doctor — Assistant Professor</option>
+            <option value="Professor">Doctor — Professor</option>
+            <option value="Specialist">Doctor — Specialist</option>
+            <option value="Consultant">Doctor — Consultant</option>
+            <option value="Nurse">Nurse</option>
+          </select>
+          <button type="submit" class="px-3 py-1.5 bg-teal-600 text-white rounded-lg text-sm font-semibold">Add Staff</button>
+        </form>
+      </div>
+
+      <!-- Manage Co-Admins (Main Admin Only) -->
+      <div id="coAdminSection" class="p-3 bg-amber-50 border border-amber-200 rounded-xl">
+        <h3 class="text-xs font-bold text-amber-900 mb-2">Co-Admin Accounts (Main Admin Only)</h3>
+        <form onsubmit="handleAddCoAdmin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
+          <input type="text" id="coAdminName" required placeholder="Co-Admin Name" class="px-2.5 py-1.5 border border-amber-300 rounded-lg text-sm bg-white" />
+          <input type="text" id="coAdminPin" required placeholder="Unique PIN" class="px-2.5 py-1.5 border border-amber-300 rounded-lg text-sm bg-white" />
+          <button type="submit" class="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-semibold">Add Co-Admin</button>
+        </form>
+        <div id="coAdminsList" class="space-y-1.5 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Handover Modal -->
+  <div id="printModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-bold">Custom Handover Print</h2>
+        <button onclick="closeModal('printModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">From Date</label>
+            <input type="date" id="printFrom" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">To Date</label>
+            <input type="date" id="printTo" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-sm" />
+          </div>
+        </div>
+        <div class="space-y-1.5 text-xs">
+          <label class="flex items-center gap-2"><input type="checkbox" id="printIncVitals" checked /> Include Vital Signs Flow Sheet</label>
+          <label class="flex items-center gap-2"><input type="checkbox" id="printIncNotes" checked /> Include Clinical Notes</label>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('printModal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="button" onclick="executePrint()" class="px-4 py-2 text-sm font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700">Print Sheet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MAIN_ADMIN_PIN = "200484";
+
+    // English-only Intern Doctor Subgroups A–G (No IDs / No Seat Numbers)
+    const INTERN_SUBGROUPS = {
+      "Subgroup A": [
+        "Mahmoud Ayman Ahmed Badawi",
+        "Belal Abdel Hamid Abdel Wahab El-Refaey",
+        "Ahmed Abdo Abdo Abou Hassan",
+        "Islam Hamza Abdel Razek Saadoun",
+        "Mohamed Mostafa Mohamed",
+        "Mostafa Ali Mohamed Ali Morsi",
+        "Mostafa Meshaal",
+        "Mohamed Ali Mohamed Ali Morsi",
+        "Hassan Ali Mounir El-Wasify",
+        "Hassan Essam Hassan Ali Abdelgawad",
+        "Idris Osman Idris Shaker",
+        "George Nabil Fekry Nashed",
+        "Abdelrahman Mohamed Farouk Noaman",
+        "Mansour Medhat Ibrahim Mostafa"
+      ],
+      "Subgroup B": [
+        "Marina Adel Fouad Etbinagho",
+        "Ahmed Ali Abdel Mateen Emara Fouda",
+        "Islam Abdullah El-Bassiouny Hassan Amer",
+        "Lina Abdel Galil El-Karouri Abdel Galil",
+        "Saad El-Amin Hasab El-Rasoul Awad El-Bari",
+        "Manasek Mohamed Omar Hassan",
+        "Aya Mohamed Mohamed Awad Haloul",
+        "Basant Abdel Aziz Abdel Rahman Abdel Aziz",
+        "Samar Mannaa Abdullah Mohamed Darwish",
+        "Omar Youssef Ali Hagar",
+        "Moaz Hosny Ibrahim Mohamed",
+        "Galal El-Fatih Badr El-Din Abou El-Qasem",
+        "Mostafa Mohamed Abou El-Fotouh Awaga"
+      ],
+      "Subgroup C": [
+        "Abdelrahman Ahmed Mohamed Hossam El-Din El-Badry",
+        "Doaa Osman Abdel Razek Abdel Ghany Abdel Qader",
+        "Zuhoor Ahmed Haroun Hanafy",
+        "Ibrahim El-Amin Ahmed Mohamed",
+        "Tarek Mohamed Fahmy Abou El-Ezz",
+        "Rahma Ashraf Abdel Razek Ali",
+        "Nada Abdel Aziz Mohamed Abdel Aziz",
+        "Hamdy Osman Mohamed Naeem",
+        "Yasmin Ismail Salem Mohamed Ismail",
+        "Mostafa Mahmoud El-Refaey El-Sayed",
+        "Ahmed Nasser Hameed Ali",
+        "Ali Mohamed Ali Mohamed Shata",
+        "Mohamed El-Moaz Youssef Ahmed"
+      ],
+      "Subgroup D": [
+        "Ibrahim Mohamed Ibrahim Mahmoud Fayad",
+        "Abdelrahman Ahmed Mohamed Ahmed",
+        "Karim Nadi Shaker Amin",
+        "Alaa Eid Abdel Azim Abdel Fattah",
+        "Ragaa Adam Ali Abakar",
+        "Tasneem Alaa El-Din Ibrahim Ahmed",
+        "Fatma El-Zahraa Wael Mohamed",
+        "Shaimaa Ali El-Said Sabaa",
+        "Ata El-Mannan Faisal Ata El-Mannan Mohamed Said",
+        "Mohamed Ahmed Osman Khairy",
+        "Mariam Wael Mohamed Abdel Aziz Youssef",
+        "Karim Hussein Maghawry Hussein",
+        "Mounir Abdel Gabbar Hashem Dafaallah"
+      ],
+      "Subgroup E": [
+        "Afraa El-Amin Soliman El-Obeid",
+        "Razan Kamal Mohamed Ibrahim",
+        "Adel Magdy Hanin Farag",
+        "Mahmoud Khaled Abdel Gawad Ahmed",
+        "Tarek Ziad Moussa Abdel Moaty",
+        "Israa Reda Sayed Mahmoud",
+        "Shaimaa Mostafa Ali Ali Lebda",
+        "Arwa Abdeen Zamrawy Moussa",
+        "Doha Shaaban Abdel Mardy Mostafa",
+        "Shahd Mohamed Abdel Fattah Mohamed",
+        "Waad Mubarak Ahmed Mohamed",
+        "Mohamed Omar Osman El-Sadek"
+      ],
+      "Subgroup F": [
+        "Ahmed Mohamed Moawad Khattab",
+        "Mohamed Tamer Youssef Hanafy Soliman",
+        "Mona Abdelrahman Ali Hassan Ali",
+        "Sama Hisham Samir Morsi",
+        "Ahmed Ali Mohamed El-Sayed El-Sherbiny",
+        "Sarah Abdel Wahab Ali Ahmed",
+        "Samaa Soliman Salama El-Gamal",
+        "Islam Mohamed Seif El-Nasr Ali Mohamed",
+        "Sohaila Abdel Sattar Ahmed Mohamed",
+        "Saeed Babiker El-Habib Madawi",
+        "Omar Ayman Mohamed Mahmoud",
+        "Amgad Abdel Qader Abdel Rabbo Qarman"
+      ],
+      "Subgroup G": [
+        "Marco Girgis Naguib Habib",
+        "Nourhan Mohamed Abdel Hamid Mohamed",
+        "Amira Abdel Fadil El-Sayed Ibrahim",
+        "Moaz Fathy Abdel Karim Hassan",
+        "Nouran Atef Abdel Latif Hussein",
+        "Eirini Ayad Adib Attia El-Gendy",
+        "Mohamed Abdel Rashid Mohamed Mohamed El-Yamani",
+        "Mennatallah Ahmed Nasser Mansour",
+        "Yasser Ali Adam Haroun",
+        "Mohamed Tarek Amin Abbas",
+        "Mohamed Yasser Mohamed Abdel Hamid",
+        "Mahmoud Mostafa Mahmoud Farid Abdel Aziz",
+        "Ali Mohamed Abdullah El-Obeid"
+      ]
+    };
+
+    const DOCTOR_RANKS = [
+      "Resident", "Assistant Lecturer", "Lecturer",
+      "Assistant Professor", "Professor", "Specialist", "Consultant"
+    ];
+
+    // State persisted in localStorage
+    let state = JSON.parse(localStorage.getItem("obgyn_ward_state_v2") || "null") || {
+      patients: [],
+      doctors: [],
+      nurses: [],
+      coAdmins: []
+    };
+
+    let activeUser = localStorage.getItem("obgyn_active_user") || "";
+    let adminRole = null; // 'main' | 'co' | null
+    let currentPatientId = null;
+
+    function saveState() {
+      localStorage.setItem("obgyn_ward_state_v2", JSON.stringify(state));
+    }
+
+    function isAdmin() {
+      return adminRole === "main" || adminRole === "co";
+    }
+
+    // ---------- User Dropdown (Non-closing accordion) ----------
+    function toggleUserDropdown(e) {
+      e.stopPropagation();
+      const menu = document.getElementById("userDropdownMenu");
+      menu.classList.toggle("hidden");
+    }
+
+    function toggleSection(id, e) {
+      if (e) e.stopPropagation(); // Keep dropdown open!
+      const el = document.getElementById(id);
+      const arrow = document.getElementById("arrow-" + id);
+      const isHidden = el.classList.toggle("hidden");
+      if (arrow) arrow.textContent = isHidden ? "▸" : "▾";
+    }
+
+    function selectUser(name, e) {
+      if (e) e.stopPropagation();
+      activeUser = name;
+      localStorage.setItem("obgyn_active_user", name);
+      document.getElementById("activeUserLabel").textContent = name;
+      document.getElementById("userDropdownMenu").classList.add("hidden");
+    }
+
+    // Close dropdown only when clicking outside
+    document.addEventListener("click", (e) => {
+      const container = document.getElementById("userDropdownContainer");
+      const menu = document.getElementById("userDropdownMenu");
+      if (container && !container.contains(e.target)) {
+        menu.classList.add("hidden");
+      }
+    });
+
+    function buildUserDropdown() {
+      // Interns
+      const internBox = document.getElementById("sec-interns");
+      internBox.innerHTML = Object.entries(INTERN_SUBGROUPS).map(([grp, names]) => {
+        const gid = "sub-" + grp.replace(/\s+/g, "-");
+        return `
+          <div class="border border-slate-100 rounded-md overflow-hidden">
+            <button type="button" onclick="toggleSection('${gid}', event)"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>${grp} (${names.length})</span>
+              <span id="arrow-${gid}">▸</span>
+            </button>
+            <div id="${gid}" class="hidden pl-2 pr-1 pb-1 space-y-0.5 bg-slate-50/50">
+              ${names.map(n => `
+                <button type="button" onclick="selectUser('${n.replace(/'/g, "\\'")}', event)"
+                  class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
+                  ${n}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Doctors
+      const docBox = document.getElementById("sec-doctors");
+      docBox.innerHTML = DOCTOR_RANKS.map(rank => {
+        const list = state.doctors.filter(d => d.role === rank);
+        const rid = "rank-" + rank.replace(/\s+/g, "-");
+        return `
+          <div class="border border-slate-100 rounded-md overflow-hidden">
+            <button type="button" onclick="toggleSection('${rid}', event)"
+              class="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <span>${rank} (${list.length})</span>
+              <span id="arrow-${rid}">▸</span>
+            </button>
+            <div id="${rid}" class="hidden pl-2 pr-1 pb-1 space-y-0.5 bg-slate-50/50">
+              ${list.length ? list.map(d => `
+                <button type="button" onclick="selectUser('Dr. ${d.name.replace(/'/g, "\\'")}', event)"
+                  class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
+                  Dr. ${d.name}
+                </button>
+              `).join("") : `<div class="px-2 py-1 text-[11px] text-slate-400 italic">No staff added yet</div>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Nurses
+      const nurseBox = document.getElementById("sec-nurses");
+      nurseBox.innerHTML = state.nurses.length
+        ? state.nurses.map(n => `
+            <button type="button" onclick="selectUser('RN ${n.name.replace(/'/g, "\\'")}', event)"
+              class="w-full text-left px-2 py-1 text-xs rounded hover:bg-teal-50 hover:text-teal-700 truncate">
+              RN ${n.name}
+            </button>
+          `).join("")
+        : `<div class="px-2 py-1 text-[11px] text-slate-400 italic">No nurses added yet</div>`;
+
+      if (activeUser) {
+        document.getElementById("activeUserLabel").textContent = activeUser;
+      }
+    }
+
+    // ---------- Modals ----------
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function openAddPatientModal() {
+      document.getElementById("addPatientModal").classList.remove("hidden");
+    }
+
+    function openAdminLoginModal() {
+      document.getElementById("userDropdownMenu").classList.add("hidden");
+      document.getElementById("adminLoginError").classList.add("hidden");
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminLoginModal").classList.remove("hidden");
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const pin = document.getElementById("adminPinInput").value.trim();
+      if (pin === MAIN_ADMIN_PIN) {
+        adminRole = "main";
+        activateAdminUI("Main Admin");
+      } else {
+        const co = state.coAdmins.find(c => c.pin === pin);
+        if (co) {
+          adminRole = "co";
+          activateAdminUI("Co-Admin: " + co.name);
+        } else {
+          document.getElementById("adminLoginError").classList.remove("hidden");
+          return;
+        }
+      }
+      closeModal("adminLoginModal");
+    }
+
+    function activateAdminUI(label) {
+      const btn = document.getElementById("adminBadgeBtn");
+      btn.textContent = label;
+      btn.classList.remove("hidden");
+      document.getElementById("coAdminSection").classList.toggle("hidden", adminRole !== "main");
+      renderCoAdmins();
+      if (currentPatientId && !document.getElementById("patientDetailModal").classList.contains("hidden")) {
+        renderPatientDetail(currentPatientId);
+      }
+    }
+
+    function logoutAdmin() {
+      adminRole = null;
+      document.getElementById("adminBadgeBtn").classList.add("hidden");
+      closeModal("adminPanelModal");
+      if (currentPatientId && !document.getElementById("patientDetailModal").classList.contains("hidden")) {
+        renderPatientDetail(currentPatientId);
+      }
+    }
+
+    function openAdminPanel() {
+      if (!isAdmin()) return;
+      renderCoAdmins();
+      document.getElementById("adminPanelModal").classList.remove("hidden");
+    }
+
+    function handleAddStaff(e) {
+      e.preventDefault();
+      const name = document.getElementById("newStaffName").value.trim();
+      const role = document.getElementById("newStaffRole").value;
+      if (!name) return;
+      if (role === "Nurse") {
+        state.nurses.push({ id: Date.now(), name });
+      } else {
+        state.doctors.push({ id: Date.now(), name, role });
+      }
+      saveState();
+      buildUserDropdown();
+      document.getElementById("newStaffName").value = "";
+    }
+
+    function handleAddCoAdmin(e) {
+      e.preventDefault();
+      const name = document.getElementById("coAdminName").value.trim();
+      const pin = document.getElementById("coAdminPin").value.trim();
+      if (!name || !pin) return;
+      state.coAdmins.push({ id: Date.now(), name, pin });
+      saveState();
+      document.getElementById("coAdminName").value = "";
+      document.getElementById("coAdminPin").value = "";
+      renderCoAdmins();
+    }
+
+    function removeCoAdmin(id) {
+      state.coAdmins = state.coAdmins.filter(c => c.id !== id);
+      saveState();
+      renderCoAdmins();
+    }
+
+    function renderCoAdmins() {
+      const el = document.getElementById("coAdminsList");
+      if (!state.coAdmins.length) {
+        el.innerHTML = `<div class="text-amber-700 italic">No Co-Admins added.</div>`;
+        return;
+      }
+      el.innerHTML = state.coAdmins.map(c => `
+        <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-amber-200">
+          <span><strong>${c.name}</strong> — PIN: <code class="bg-amber-50 px-1 rounded">${c.pin}</code></span>
+          <button onclick="removeCoAdmin(${c.id})" class="text-rose-600 hover:underline text-xs">Remove</button>
+        </div>
+      `).join("");
+    }
+
+    // ---------- Patients & Vitals ----------
+    function handleAddPatient(e) {
+      e.preventDefault();
+      const patient = {
+        id: "p_" + Date.now(),
+        name: document.getElementById("pName").value.trim(),
+        bed: document.getElementById("pBed").value.trim(),
+        age: document.getElementById("pAge").value,
+        diagnosis: document.getElementById("pDiagnosis").value.trim(),
+        vitals: []
+      };
+      state.patients.unshift(patient);
+      saveState();
+      closeModal("addPatientModal");
+      e.target.reset();
+      renderPatients();
+    }
+
+    function checkAlertsForEntry(v) {
+      const alerts = [];
+      if (v.bp && v.bp.includes("/")) {
+        const [sbp, dbp] = v.bp.split("/").map(Number);
+        if (sbp >= 140 || dbp >= 90) alerts.push(`High BP (${v.bp})`);
+        if (sbp < 90) alerts.push(`Low BP (${v.bp})`);
+      }
+      if (v.hr && (Number(v.hr) > 100 || Number(v.hr) < 60)) alerts.push(`HR ${v.hr} bpm`);
+      if (v.temp && (Number(v.temp) >= 38.0 || Number(v.temp) < 36.0)) alerts.push(`Temp ${v.temp}°C`);
+      if (v.rr && (Number(v.rr) > 22 || Number(v.rr) < 12)) alerts.push(`RR ${v.rr}/min`);
+      if (v.spo2 && Number(v.spo2) < 95) alerts.push(`SpO2 ${v.spo2}%`);
+      if (v.uop !== "" && v.uop !== undefined && Number(v.uop) < 30) alerts.push(`Low UOP (${v.uop} mL/hr)`);
+      return alerts;
+    }
+
+    function renderPatients() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const filtered = state.patients.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.bed.toLowerCase().includes(q) ||
+        p.diagnosis.toLowerCase().includes(q)
+      );
+
+      document.getElementById("patientCount").textContent = `${filtered.length} patient(s)`;
+
+      const allAlerts = [];
+      const grid = document.getElementById("patientsGrid");
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm border-2 border-dashed border-slate-200 rounded-2xl">No patients admitted yet. Click "+ Admit Patient" to start.</div>`;
+      } else {
+        grid.innerHTML = filtered.map(p => {
+          const sorted = [...p.vitals].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          const latest = sorted[0];
+          const alerts = latest ? checkAlertsForEntry(latest) : [];
+          if (alerts.length) {
+            allAlerts.push(`<strong>${p.bed} — ${p.name}:</strong> ${alerts.join(", ")}`);
+          }
+          return `
+            <div onclick="openPatientDetail('${p.id}')" class="cursor-pointer bg-white rounded-2xl border ${alerts.length ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'} p-4 shadow-sm hover:shadow-md transition">
+              <div class="flex items-start justify-between mb-2">
+                <div>
+                  <span class="inline-block px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-bold mb-1">${p.bed}</span>
+                  <h3 class="font-bold text-slate-900 text-base">${p.name}</h3>
+                  <p class="text-xs text-slate-500">${p.age} yrs &bull; ${p.diagnosis}</p>
+                </div>
+                ${alerts.length ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">ALERT</span>` : ""}
+              </div>
+              ${latest ? `
+                <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-xs">
+                  <div><span class="text-slate-400">BP:</span> <strong>${latest.bp || '-'}</strong></div>
+                  <div><span class="text-slate-400">HR:</span> <strong>${latest.hr || '-'}</strong></div>
+                  <div><span class="text-slate-400">T:</span> <strong>${latest.temp || '-'}</strong></div>
+                </div>
+              ` : `<p class="text-xs text-slate-400 mt-3 pt-3 border-t border-slate-100 italic">No vitals logged yet</p>`}
+            </div>
+          `;
+        }).join("");
+      }
+
+      const banner = document.getElementById("alertsBanner");
+      if (allAlerts.length) {
+        banner.classList.remove("hidden");
+        document.getElementById("alertCountBadge").textContent = allAlerts.length;
+        document.getElementById("alertsList").innerHTML = allAlerts.map(a => `<div>&bull; ${a}</div>`).join("");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function openPatientDetail(id) {
+      currentPatientId = id;
+      renderPatientDetail(id);
+      document.getElementById("patientDetailModal").classList.remove("hidden");
+    }
+
+    function renderPatientDetail(id) {
+      const p = state.patients.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById("detailName").textContent = p.name;
+      document.getElementById("detailMeta").textContent = `${p.bed} • ${p.age} yrs • ${p.diagnosis}`;
+
+      // Chronological order (oldest -> newest for chart, newest -> oldest for table)
+      const asc = [...p.vitals].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      const desc = [...asc].reverse();
+
+      renderTrendChart(asc);
+
+      const tbody = document.getElementById("flowSheetBody");
+      if (!desc.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="p-4 text-center text-slate-400 italic">No entries recorded yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = desc.map(v => {
+          const dt = new Date(v.timestamp).toLocaleString();
+          const adjusted = v.adjusted ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">Adjusted Time</span>` : "";
+          const editBtn = isAdmin()
+            ? `<button onclick="openEditVitalsModal('${p.id}', '${v.id}')" title="Edit Entry / Time" class="text-teal-600 hover:text-teal-800 font-bold">✎</button>`
+            : `<span class="text-slate-300">-</span>`;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="p-2.5 whitespace-nowrap">${dt}${adjusted}</td>
+              <td class="p-2.5">${v.bp || '-'}</td>
+              <td class="p-2.5">${v.hr || '-'}</td>
+              <td class="p-2.5">${v.temp || '-'}</td>
+              <td class="p-2.5">${v.rr || '-'}</td>
+              <td class="p-2.5">${v.spo2 || '-'}</td>
+              <td class="p-2.5">${v.uop || '-'}</td>
+              <td class="p-2.5 max-w-[180px] truncate" title="${(v.note || '').replace(/"/g, '&quot;')}">${v.note || '-'}</td>
+              <td class="p-2.5 whitespace-nowrap text-slate-500">${v.by || 'Staff'}</td>
+              <td class="p-2.5 text-center">${editBtn}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+    function renderTrendChart(entries) {
+      const box = document.getElementById("trendChartContainer");
+      const pts = entries.filter(e => (e.bp && e.bp.includes("/")) || e.hr);
+      if (pts.length < 2) {
+        box.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-slate-400 italic">Log at least 2 readings to display trend chart</div>`;
+        return;
+      }
+      const W = 640, H = 160, pad = 28;
+      const sbpVals = pts.map(e => e.bp && e.bp.includes("/") ? Number(e.bp.split("/")[0]) : null);
+      const hrVals = pts.map(e => e.hr ? Number(e.hr) : null);
+
+      const xStep = (W - pad * 2) / (pts.length - 1);
+      const mapY = (val) => H - pad - ((Math.max(40, Math.min(200, val)) - 40) / 160) * (H - pad * 2);
+
+      const makePath = (vals) => vals
+        .map((v, i) => v !== null ? `${i === 0 ? 'M' : 'L'} ${pad + i * xStep} ${mapY(v)}` : '')
+        .filter(Boolean).join(" ");
+
+      box.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full h-full">
+          <line x1="${pad}" y1="${mapY(140)}" x2="${W - pad}" y2="${mapY(140)}" stroke="#fecdd3" stroke-dasharray="4"/>
+          <line x1="${pad}" y1="${mapY(100)}" x2="${W - pad}" y2="${mapY(100)}" stroke="#e2e8f0" stroke-dasharray="4"/>
+          <path d="${makePath(sbpVals)}" fill="none" stroke="#f43f5e" stroke-width="2.5"/>
+          <path d="${makePath(hrVals)}" fill="none" stroke="#0d9488" stroke-width="2.5"/>
+          ${sbpVals.map((v, i) => v !== null ? `<circle cx="${pad + i * xStep}" cy="${mapY(v)}" r="3.5" fill="#f43f5e"/>` : '').join('')}
+          ${hrVals.map((v, i) => v !== null ? `<circle cx="${pad + i * xStep}" cy="${mapY(v)}" r="3.5" fill="#0d9488"/>` : '').join('')}
+        </svg>
+      `;
+    }
+
+    function toDatetimeLocalValue(iso) {
+      const d = new Date(iso);
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openLogVitalsModal(patientId) {
+      currentPatientId = patientId;
+      document.getElementById("editEntryId").value = "";
+      document.getElementById("logModalTitle").textContent = "Log Vitals / Clinical Note";
+      ["vBP", "vHR", "vTemp", "vRR", "vSpO2", "vUOP", "vNote"].forEach(id => document.getElementById(id).value = "");
+
+      const timeWrap = document.getElementById("customTimeWrapper");
+      if (isAdmin()) {
+        timeWrap.classList.remove("hidden");
+        document.getElementById("vTimestamp").value = toDatetimeLocalValue(new Date().toISOString());
+      } else {
+        timeWrap.classList.add("hidden");
+      }
+      document.getElementById("logVitalsModal").classList.remove("hidden");
+    }
+
+    function openEditVitalsModal(patientId, entryId) {
+      if (!isAdmin()) return;
+      const p = state.patients.find(x => x.id === patientId);
+      const v = p?.vitals.find(x => x.id === entryId);
+      if (!v) return;
+      currentPatientId = patientId;
+      document.getElementById("editEntryId").value = entryId;
+      document.getElementById("logModalTitle").textContent = "Edit Vitals / Adjust Time";
+      document.getElementById("vBP").value = v.bp || "";
+      document.getElementById("vHR").value = v.hr || "";
+      document.getElementById("vTemp").value = v.temp || "";
+      document.getElementById("vRR").value = v.rr || "";
+      document.getElementById("vSpO2").value = v.spo2 || "";
+      document.getElementById("vUOP").value = v.uop || "";
+      document.getElementById("vNote").value = v.note || "";
+      document.getElementById("customTimeWrapper").classList.remove("hidden");
+      document.getElementById("vTimestamp").value = toDatetimeLocalValue(v.timestamp);
+      document.getElementById("logVitalsModal").classList.remove("hidden");
+    }
+
+    function handleSaveVitals(e) {
+      e.preventDefault();
+      const p = state.patients.find(x => x.id === currentPatientId);
+      if (!p) return;
+
+      const editId = document.getElementById("editEntryId").value;
+      const customTimeVal = isAdmin() ? document.getElementById("vTimestamp").value : "";
+      const isoTime = customTimeVal ? new Date(customTimeVal).toISOString() : new Date().toISOString();
+
+      const payload = {
+        bp: document.getElementById("vBP").value.trim(),
+        hr: document.getElementById("vHR").value.trim(),
+        temp: document.getElementById("vTemp").value.trim(),
+        rr: document.getElementById("vRR").value.trim(),
+        spo2: document.getElementById("vSpO2").value.trim(),
+        uop: document.getElementById("vUOP").value.trim(),
+        note: document.getElementById("vNote").value.trim(),
+        timestamp: isoTime,
+        by: activeUser || (isAdmin() ? "Admin" : "Staff"),
+        adjusted: isAdmin() && Boolean(customTimeVal)
+      };
+
+      if (editId) {
+        const idx = p.vitals.findIndex(x => x.id === editId);
+        if (idx !== -1) p.vitals[idx] = { ...p.vitals[idx], ...payload, adjusted: true };
+      } else {
+        p.vitals.push({ id: "v_" + Date.now(), ...payload });
+      }
+
+      saveState();
+      closeModal("logVitalsModal");
+      renderPatients();
+      renderPatientDetail(p.id);
+    }
+
+    // ---------- Custom Print ----------
+    function openPrintModal() {
+      document.getElementById("printModal").classList.remove("hidden");
+    }
+
+    function executePrint() {
+      const from = document.getElementById("printFrom").value ? new Date(document.getElementById("printFrom").value) : null;
+      const to = document.getElementById("printTo").value ? new Date(document.getElementById("printTo").value + "T23:59:59") : null;
+      const incVitals = document.getElementById("printIncVitals").checked;
+      const incNotes = document.getElementById("printIncNotes").checked;
+
+      const printArea = document.getElementById("printArea");
+      printArea.innerHTML = `
+        <h1 class="text-xl font-bold mb-1">OB/GYN Inpatient Ward Handover Sheet</h1>
+        <p class="text-xs text-slate-500 mb-4">Generated: ${new Date().toLocaleString()}</p>
+        ${state.patients.map(p => {
+          const rows = [...p.vitals]
+            .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+            .filter(v => {
+              const t = new Date(v.timestamp);
+              if (from && t < from) return false;
+              if (to && t > to) return false;
+              return true;
+            });
+          return `
+            <div class="mb-6 border border-slate-300 rounded-lg p-3">
+              <div class="font-bold text-sm mb-1">${p.bed} — ${p.name} (${p.age} yrs) | ${p.diagnosis}</div>
+              ${incVitals ? `
+                <table class="w-full text-[11px] border-collapse border border-slate-200 mt-2">
+                  <thead>
+                    <tr class="bg-slate-100">
+                      <th class="border border-slate-200 p-1">Time</th>
+                      <th class="border border-slate-200 p-1">BP</th>
+                      <th class="border border-slate-200 p-1">HR</th>
+                      <th class="border border-slate-200 p-1">Temp</th>
+                      <th class="border border-slate-200 p-1">RR</th>
+                      <th class="border border-slate-200 p-1">SpO2</th>
+                      <th class="border border-slate-200 p-1">UOP</th>
+                      ${incNotes ? `<th class="border border-slate-200 p-1">Note</th>` : ""}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rows.map(v => `
+                      <tr>
+                        <td class="border border-slate-200 p-1">${new Date(v.timestamp).toLocaleString()}</td>
+                        <td class="border border-slate-200 p-1">${v.bp || '-'}</td>
+                        <td class="border border-slate-200 p-1">${v.hr || '-'}</td>
+                        <td class="border border-slate-200 p-1">${v.temp || '-'}</td>
+                        <td class="border border-slate-200 p-1">${v.rr || '-'}</td>
+                        <td class="border border-slate-200 p-1">${v.spo2 || '-'}</td>
+                        <td class="border border-slate-200 p-1">${v.uop || '-'}</td>
+                        ${incNotes ? `<td class="border border-slate-200 p-1">${v.note || '-'}</td>` : ""}
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              ` : ""}
+            </div>
+          `;
+        }).join("")}
+      `;
+      printArea.classList.remove("hidden");
+      closeModal("printModal");
+      window.print();
+      printArea.classList.add("hidden");
+    }
+
+    // Init
+    buildUserDropdown();
+    renderPatients();
+  </script>
+</body>
+</html>
