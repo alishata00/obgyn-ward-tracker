@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OB/GYN Inpatient Ward Tracker — Ali Shata</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+    }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+  <div id="fatalErrorBanner" class="hidden bg-red-600 text-white px-4 py-3 text-sm font-medium"></div>
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-600 flex items-center justify-center font-bold text-lg">OB</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">OB/GYN Inpatient Ward Tracker</h1>
+          <p class="text-xs text-slate-300">Ali Shata • Real-Time Firestore &amp; Local Sync</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="syncStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40">
+          Syncing...
+        </span>
+
+        <!-- Persistent Non-Closing Staff Dropdown -->
+        <div class="relative" id="staffDropdownWrap">
+          <button id="staffDropdownBtn" type="button"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-medium flex items-center gap-2">
+            <span id="activeStaffLabel">Select Active Staff</span>
+            <span>▾</span>
+          </button>
+          <div id="staffDropdownMenu"
+            class="hidden absolute right-0 mt-2 w-72 max-h-[75vh] overflow-y-auto scroll-thin bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 p-2 z-50">
+          </div>
+        </div>
+
+        <button id="openAdminBtn" type="button"
+          class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-semibold">
+          Admin (PIN)
+        </button>
+
+        <button id="openAddPatientBtn" type="button"
+          class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm font-semibold">
+          + Admit Patient
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <!-- Summary & Filters -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 no-print">
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500">Active Inpatients</div>
+        <div id="statPatients" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500">Critical Alerts</div>
+        <div id="statAlerts" class="text-2xl font-bold mt-1 text-rose-600">0</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs text-slate-500">Access Level</div>
+        <div id="statRole" class="text-lg font-bold mt-1 text-slate-800">Standard</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-slate-500">Handover</div>
+          <div class="text-sm font-semibold mt-1">Print / Export</div>
+        </div>
+        <button id="openPrintBtn" type="button"
+          class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+          Report
+        </button>
+      </div>
+    </section>
+
+    <!-- Search & Alerts -->
+    <section class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 space-y-3 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <input id="searchInput" type="text" placeholder="Search by name, bed, diagnosis, or MRN..."
+          class="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        <label class="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input id="alertsOnlyToggle" type="checkbox" class="rounded border-slate-300" />
+          <span>Alerts only</span>
+        </label>
+      </div>
+      <div id="alertsBannerList" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- Patients Grid -->
+    <section id="patientsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+  </main>
+
+  <!-- Patient Detail Modal (z-40) -->
+  <div id="patientDetailModal" class="hidden fixed inset-0 z-40 bg-slate-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div>
+          <h2 id="detailTitle" class="text-lg font-bold">Patient Details</h2>
+          <p id="detailSubtitle" class="text-xs text-slate-500"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="detailEditPatientBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold hidden">Edit Info</button>
+          <button id="detailDeletePatientBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold hidden">Delete</button>
+          <button id="detailLogVitalsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">+ Log Vitals / Note</button>
+          <button id="detailLogMedBtn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">+ Med / Order</button>
+          <button id="closeDetailBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Close</button>
+        </div>
+      </div>
+      <div id="detailBody" class="p-5 overflow-y-auto scroll-thin space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Action Modals (z-[100] so always above Patient Detail) -->
+  <div id="patientModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 space-y-4">
+      <h3 id="patientModalTitle" class="text-lg font-bold">Admit Patient</h3>
+      <form id="patientForm" class="space-y-3">
+        <input type="hidden" id="patientEditId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+            <input id="pName" required class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Bed / Room</label>
+            <input id="pBed" required class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Age / Parity</label>
+            <input id="pParity" placeholder="e.g. 28y, G2P1" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Admission DateTime</label>
+            <input id="pAdmittedAt" type="datetime-local" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Primary Diagnosis</label>
+          <input id="pDiagnosis" required class="w-full px-3 py-2 rounded-lg border text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Background / Plan</label>
+          <textarea id="pNotes" rows="2" class="w-full px-3 py-2 rounded-lg border text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="patientModal" class="px-4 py-2 rounded-lg bg-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="vitalsModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl p-5 space-y-4">
+      <h3 id="vitalsModalTitle" class="text-lg font-bold">Log Vitals &amp; Note</h3>
+      <form id="vitalsForm" class="space-y-3">
+        <input type="hidden" id="vitalEditId" />
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">SBP (mmHg)</label>
+            <input id="vSbp" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">DBP (mmHg)</label>
+            <input id="vDbp" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">HR (bpm)</label>
+            <input id="vHr" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Temp (°C)</label>
+            <input id="vTemp" type="number" step="0.1" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">SpO2 (%)</label>
+            <input id="vSpo2" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">RR (/min)</label>
+            <input id="vRr" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Urine (mL/hr)</label>
+            <input id="vUrine" type="number" class="w-full px-3 py-2 rounded-lg border text-sm" />
+          </div>
+          <div id="vTimestampWrap" class="col-span-2 hidden">
+            <label class="block text-xs font-semibold text-indigo-700 mb-1">Timestamp (Admin/Co-Admin Backdate)</label>
+            <input id="vTimestamp" type="datetime-local" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Clinical Note</label>
+          <textarea id="vNote" rows="2" class="w-full px-3 py-2 rounded-lg border text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="vitalsModal" class="px-4 py-2 rounded-lg bg-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-semibold">Save Vitals</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="medModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl p-5 space-y-4">
+      <h3 id="medModalTitle" class="text-lg font-bold">Medication / Order</h3>
+      <form id="medForm" class="space-y-3">
+        <input type="hidden" id="medEditId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Medication / Dose / Route</label>
+          <input id="mName" required placeholder="e.g. Magnesium Sulfate 4g IV" class="w-full px-3 py-2 rounded-lg border text-sm" />
+        </div>
+        <div id="mTimestampWrap" class="hidden">
+          <label class="block text-xs font-semibold text-indigo-700 mb-1">Timestamp (Admin/Co-Admin Backdate)</label>
+          <input id="mTimestamp" type="datetime-local" class="w-full px-3 py-2 rounded-lg border border-indigo-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+          <input id="mNote" class="w-full px-3 py-2 rounded-lg border text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="medModal" class="px-4 py-2 rounded-lg bg-slate-200 text-sm font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">Save Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Modal (z-[100]) -->
+  <div id="adminModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b flex items-center justify-between bg-slate-900 text-white">
+        <h3 class="font-bold">Admin Control Panel (PIN 200484)</h3>
+        <button type="button" data-close="adminModal" class="px-3 py-1 rounded bg-slate-700 text-xs font-semibold">Close</button>
+      </div>
+      <div id="adminAuthBox" class="p-6 space-y-3">
+        <p class="text-sm text-slate-600">Enter Admin PIN to unlock Co-Admins, Staff Directory, Alert Thresholds, Firestore Sync, and Backup/Restore.</p>
+        <div class="flex gap-2 max-w-xs">
+          <input id="adminPinInput" type="password" placeholder="PIN" class="flex-1 px-3 py-2 rounded-lg border text-sm" />
+          <button id="adminPinSubmit" type="button" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Unlock</button>
+        </div>
+      </div>
+      <div id="adminPanelContent" class="hidden p-5 overflow-y-auto scroll-thin space-y-4">
+        <div class="flex flex-wrap gap-2 border-b pb-3">
+          <button type="button" data-admin-tab="coadmins" class="admin-tab px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Co-Admins</button>
+          <button type="button" data-admin-tab="staff" class="admin-tab px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">Staff Directory</button>
+          <button type="button" data-admin-tab="thresholds" class="admin-tab px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">Alert Thresholds</button>
+          <button type="button" data-admin-tab="firebase" class="admin-tab px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">Firestore Config</button>
+          <button type="button" data-admin-tab="backup" class="admin-tab px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">Backup &amp; Reset</button>
+        </div>
+        <div id="adminTabBody" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Handover Modal (z-[100]) -->
+  <div id="printModal" class="hidden fixed inset-0 z-[100] bg-slate-950/70 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-3 border-b flex items-center justify-between no-print">
+        <h3 class="font-bold">Ward Handover Report</h3>
+        <div class="flex gap-2">
+          <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Print</button>
+          <button type="button" data-close="printModal" class="px-3 py-1.5 rounded-lg bg-slate-200 text-xs font-semibold">Close</button>
+        </div>
+      </div>
+      <div id="printBody" class="p-6 overflow-y-auto scroll-thin space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PIN = '200484';
+    const STORAGE_KEY = 'obgyn_ward_tracker_v1';
+    const DEFAULT_COLLECTION = 'obgyn-ward-tracker';
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: '',
+      authDomain: '',
+      projectId: 'obgyn-ward-tracker',
+      storageBucket: '',
+      messagingSenderId: '',
+      appId: ''
+    };
+
+    const INTERN_GROUPS = {
+      'Subgroup A': [
+        'Mahmoud Ayman Ahmed Badawy',
+        'Belal Abdelhamid Abdelwahab Elrefaey',
+        'Ahmed Abdo Abdo Abou Hassan',
+        'Islam Hamza Abdelrazek Saadon',
+        'Mohamed Mostafa Mohamed',
+        'Mostafa Ali Mohamed Ali Morsi',
+        'Mohamed Ali Mohamed Ali Morsi',
+        'Hassan Ali Moneer Elwasify',
+        'Hassan Essam Hassan Ali Abdelgawad',
+        'Idris Osman Idris Shaker',
+        'George Nabil Fekry Nashed',
+        'Abdelrahman Mohamed Farouk Noman',
+        'Mansour Medhat Ibrahim Mostafa'
+      ],
+      'Subgroup B': [
+        'Marina Adel Fouad Etnagwa',
+        'Ahmed Ali Abdelmateen Emara Fouda',
+        'Islam Abdallah Elbasyouny Hassan Amer',
+        'Lina Abdelgalil Elkaroury Abdelgalil',
+        'Saad Elamin Hasab Elrasoul Awad Elbary',
+        'Manasik Mohamed Omar Hassan',
+        'Aya Mohamed Mohamed Awad Hallol',
+        'Basant Abdelaziz Abdelrahman Abdelaziz',
+        'Samar Manaa Abdallah Mohamed Darwish',
+        'Omar Youssef Ali Hagar',
+        'Moaz Hosny Ibrahim Mohamed',
+        'Galal Elfatih Badreldin Abou Elkassem',
+        'Mostafa Mohamed Abou Elfotouh Awaga'
+      ],
+      'Subgroup C': [
+        'Abdelrahman Ahmed Mohamed Hossam Eldin Elbadry',
+        'Doaa Osman Abdelrazek Abdelghany Abdelkader',
+        'Zohour Ahmed Haroun Hanafy',
+        'Ibrahim Elamin Ahmed Mohamed',
+        'Tarek Mohamed Fahmy Abou Elezz',
+        'Rahma Ashraf Abdelrazek Ali',
+        'Nada Abdelaziz Mohamed Abdelaziz',
+        'Hamdy Osman Mohamed Naeem',
+        'Yasmin Ismail Salem Mohamed Ismail',
+        'Mostafa Mahmoud Elrefaey Elsayed',
+        'Ahmed Nasser Hamed Ali',
+        'Ali Mohamed Ali Mohamed Shata',
+        'Mohamed Elmoez Youssef Ahmed'
+      ],
+      'Subgroup D': [
+        'Ibrahim Mohamed Ibrahim Mahmoud Fayad',
+        'Abdelrahman Ahmed Mohamed Ahmed',
+        'Karim Nady Shaker Amin',
+        'Alaa Eid Abdelazim Abdelfattah',
+        'Rajaa Adam Ali Abakar',
+        'Tasnim Alaa Eldin Ibrahim Ahmed',
+        'Fatma Elzahraa Wael Mohamed Abdo',
+        'Shaimaa Ali Elsaid Sabaa',
+        'Ata Elmannan Faisal Ata Elmannan Mohamed Saeed',
+        'Mohamed Ahmed Osman Khairy',
+        'Mariam Wael Mohamed Abdelaziz Youssef',
+        'Karim Hussein Maghawry Hussein',
+        'Moneer Abdelgabbar Hashem Dafallah'
+      ],
+      'Subgroup E': [
+        'Afraa Elamin Suleiman Elobeid',
+        'Razan Kamal Mohamed Ibrahim',
+        'Adel Magdy Henein Farag',
+        'Mahmoud Khaled Abdelgawad Ahmed',
+        'Tarek Ziad Mousa Abdelmoaty',
+        'Esraa Reda Sayed Mahmoud',
+        'Shaimaa Mostafa Ali Ali Lebda',
+        'Arwa Abdeen Zamrawy Mousa',
+        'Duha Shaaban Abdelmordy Mostafa',
+        'Shahd Mohamed Abdelfattah Mohamed',
+        'Waad Mubarak Ahmed Mohamed',
+        'Mohamed Omar Osman Elsadek'
+      ],
+      'Subgroup F': [
+        'Ahmed Mohamed Moawad Khattab',
+        'Mohamed Tamer Youssef Hanafy Suleiman',
+        'Mona Abdelrahman Ali Hassan Ali',
+        'Sama Hesham Samir Morsi',
+        'Ahmed Ali Mohamed Elsayed Elsherbini',
+        'Sara Abdelwahab Ali Ahmed',
+        'Samaa Suleiman Salama Elgamal',
+        'Islam Mohamed Saif Elnasr Ali Mohamed',
+        'Sohaila Abdelsattar Ahmed Mohamed',
+        'Saeed Babiker Elhabib Modawi',
+        'Omar Ayman Mohamed Mahmoud',
+        'Amgad Abdelkader Abdelrabbo Qarman'
+      ],
+      'Subgroup G': [
+        'Marco Girgis Naguib Habib',
+        'Nourhan Mohamed Abdelhamid Mohamed',
+        'Amira Abdelfadil Elsayed Ibrahim',
+        'Moaz Fathy Abdelkarim Hassan',
+        'Nouran Atef Abdellatif Hussein',
+        'Irene Eyad Adib Attia Elgendy',
+        'Mohamed Abdelrashid Mohamed Mohamed Elyamany',
+        'Menna Allah Ahmed Nasser Mansour',
+        'Yasser Ali Adam Haroun',
+        'Mohamed Tarek Amin Abbas',
+        'Mohamed Yasser Mohamed Abdelhamid',
+        'Mahmoud Mostafa Mahmoud Farid Abdelaziz',
+        'Ali Mohamed Abdallah Elobeid'
+      ]
+    };
+
+        const DEFAULT_THRESHOLDS = {
+      sbpHigh: 160, sbpLow: 90,
+      dbpHigh: 110, dbpLow: 60,
+      hrHigh: 120, hrLow: 50,
+      tempHigh: 38.0, tempLow: 35.5,
+      spo2Low: 92,
+      rrHigh: 24, rrLow: 10,
+      urineLow: 30
+    };
+
+    function createDefaultState() {
+      return {
+        activeStaff: { name: 'Ali Shata', role: 'Intern Doctor (Subgroup C)' },
+        isAdminUnlocked: false,
+        coAdmins: [],
+        staff: {
+          interns: JSON.parse(JSON.stringify(INTERN_GROUPS)),
+          doctors: {
+            Residents: [],
+            'Assistant Lecturers': [],
+            Lecturers: [],
+            'Assistant Professors': [],
+            Professors: [],
+            Specialists: [],
+            Consultants: []
+          },
+          nurses: []
+        },
+        thresholds: { ...DEFAULT_THRESHOLDS },
+        firebase: {
+          collection: DEFAULT_COLLECTION,
+          config: { ...DEFAULT_FIREBASE_CONFIG }
+        },
+        patients: []
+      };
+    }
+
+    let state = createDefaultState();
+    let selectedPatientId = null;
+    let activeAdminTab = 'coadmins';
+    let firestoreDb = null;
+    let unsubscribeSnapshot = null;
+    let dropdownOpenSections = { interns: true, doctors: false, nurses: false };
+    let dropdownOpenSubgroups = {};
+
+    function showFatal(msg) {
+      const el = document.getElementById('fatalErrorBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state = {
+          ...createDefaultState(),
+          ...parsed,
+          thresholds: { ...DEFAULT_THRESHOLDS, ...(parsed.thresholds || {}) },
+          firebase: {
+            collection: (parsed.firebase && parsed.firebase.collection) || DEFAULT_COLLECTION,
+            config: { ...DEFAULT_FIREBASE_CONFIG, ...((parsed.firebase && parsed.firebase.config) || {}) }
+          },
+          staff: {
+            interns: { ...INTERN_GROUPS, ...((parsed.staff && parsed.staff.interns) || {}) },
+            doctors: { ...createDefaultState().staff.doctors, ...((parsed.staff && parsed.staff.doctors) || {}) },
+            nurses: (parsed.staff && parsed.staff.nurses) || []
+          },
+          patients: Array.isArray(parsed.patients) ? parsed.patients.map(p => normalizePatientDoc(p.id || ('pt_' + Math.random().toString(36).slice(2, 8)), p)) : []
+        };
+      } catch (e) {
+        console.error('Local load failed:', e);
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...state,
+          isAdminUnlocked: false
+        }));
+      } catch (e) {
+        console.error('Local save failed:', e);
+      }
+    }
+
+    function hasElevatedAccess() {
+      if (state.isAdminUnlocked) return true;
+      const currentName = (state.activeStaff && state.activeStaff.name) || '';
+      return state.coAdmins.some(n => n.toLowerCase() === currentName.toLowerCase());
+    }
+
+    function toInputDateTime(ts) {
+      const d = ts ? new Date(ts) : new Date();
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function parseDateTimeInput(val, fallbackTs) {
+      if (!val) return fallbackTs || Date.now();
+      const t = new Date(val).getTime();
+      return Number.isNaN(t) ? (fallbackTs || Date.now()) : t;
+    }
+
+    function setSyncBadge(text, mode) {
+      const el = document.getElementById('syncStatusBadge');
+      el.textContent = text;
+      el.className = 'px-2.5 py-1 rounded-full text-xs font-semibold border ' + (
+        mode === 'live'
+          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+          : 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+      );
+    }
+
+    function normalizeTimestamp(val, fallbackTs) {
+      if (typeof val === 'number' && !Number.isNaN(val)) return val;
+      if (typeof val === 'string' && val.trim()) {
+        const parsed = Date.parse(val);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      if (val && typeof val.toMillis === 'function') return val.toMillis();
+      if (val && typeof val.seconds === 'number') return val.seconds * 1000;
+      return fallbackTs || Date.now();
+    }
+
+    function normalizePatientDoc(docId, data) {
+      const cf = (data && typeof data.customFields === 'object' && data.customFields) || {};
+      const parityParts = [cf.gravida_para, cf.blood_group].filter(Boolean);
+      const parity = data.parity || (data.age ? `${data.age}y` : '') + (parityParts.length ? ` • ${parityParts.join(' • ')}` : '');
+
+      const rawVitals = Array.isArray(data.vitals)
+        ? data.vitals
+        : Array.isArray(data.vitalSigns)
+          ? data.vitalSigns
+          : Array.isArray(data.vitalsLog)
+            ? data.vitalsLog
+            : Array.isArray(data.observations)
+              ? data.observations
+              : [];
+
+      const vitals = rawVitals.map((v, idx) => ({
+        id: v.id || `v_${docId}_${idx}`,
+        sbp: v.sbp ?? v.systolic ?? null,
+        dbp: v.dbp ?? v.diastolic ?? null,
+        hr: v.hr ?? v.pulse ?? null,
+        temp: v.temp ?? v.temperature ?? null,
+        spo2: v.spo2 ?? null,
+        rr: v.rr ?? v.respRate ?? null,
+        urine: v.urine ?? v.urineOutput ?? v.uo ?? null,
+        note: v.note || v.notes || '',
+        by: v.by || v.loggedBy || data.admittedBy || '',
+        timestamp: normalizeTimestamp(v.timestamp || v.time || v.createdAt, Date.now())
+      }));
+
+      let meds = Array.isArray(data.meds)
+        ? data.meds
+        : Array.isArray(data.medications)
+          ? data.medications
+          : [];
+
+      if (!meds.length && data.infusions && typeof data.infusions === 'object' && data.infusions.name) {
+        meds = [{
+          id: `inf_${docId}`,
+          name: data.infusions.name,
+          note: data.infusions.notes || '',
+          by: data.admittedBy || '',
+          timestamp: normalizeTimestamp(data.updatedAt || data.admittedAt, Date.now())
+        }];
+      }
+
+      meds = meds.map((m, idx) => ({
+        id: m.id || `m_${docId}_${idx}`,
+        name: m.name || m.medication || '',
+        note: m.note || m.notes || '',
+        by: m.by || m.orderedBy || data.admittedBy || '',
+        timestamp: normalizeTimestamp(m.timestamp || m.createdAt, Date.now())
+      }));
+
+      return {
+        id: docId,
+        ...data,
+        name: data.name || data.patientName || cf.name || `Patient (${docId})`,
+        bed: data.bed || data.room || cf.bed || '-',
+        parity,
+        diagnosis: data.diagnosis || cf.diagnosis || '',
+        notes: data.notes || data.plan || cf.notes || '',
+        admittedAt: normalizeTimestamp(data.admittedAt, Date.now()),
+        vitals,
+        meds
+      };
+    }
+
+    function initFirestoreListener() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      const cfg = state.firebase.config || {};
+      const colName = (state.firebase.collection || DEFAULT_COLLECTION).trim() || DEFAULT_COLLECTION;
+      if (!cfg.apiKey || !cfg.projectId || typeof firebase === 'undefined') {
+        setSyncBadge('Local Fallback', 'local');
+        return;
+      }
+      try {
+        const appName = 'ward-app';
+        let app = firebase.apps.find(a => a.name === appName);
+        if (!app) {
+          app = firebase.initializeApp(cfg, appName);
+        }
+        firestoreDb = app.firestore();
+        setSyncBadge('Firestore Live', 'live');
+
+        unsubscribeSnapshot = firestoreDb.collection(colName).onSnapshot(snap => {
+          const docs = [];
+          snap.forEach(doc => {
+            const data = doc.data() || {};
+            if (doc.id === '_ward_meta') {
+              if (data.thresholds) state.thresholds = { ...DEFAULT_THRESHOLDS, ...data.thresholds };
+              if (Array.isArray(data.coAdmins)) state.coAdmins = data.coAdmins;
+              if (data.staff) {
+                state.staff = {
+                  interns: { ...INTERN_GROUPS, ...(data.staff.interns || {}) },
+                  doctors: { ...createDefaultState().staff.doctors, ...(data.staff.doctors || {}) },
+                  nurses: data.staff.nurses || []
+                };
+              }
+            } else {
+              docs.push(normalizePatientDoc(doc.id, data));
+            }
+          });
+          // Non-overwrite guard: only replace if Firestore has docs or local is empty
+          if (docs.length > 0 || state.patients.length === 0) {
+            state.patients = docs;
+          }
+          saveLocalState();
+          renderAll();
+        }, err => {
+          console.error('Firestore listener error:', err);
+          setSyncBadge('Local Fallback', 'local');
+        });
+      } catch (e) {
+        console.error('Firestore init error:', e);
+        setSyncBadge('Local Fallback', 'local');
+      }
+    }
+
+    async function syncPatientToFirestore(patient) {
+      saveLocalState();
+      if (!firestoreDb) return;
+      const colName = (state.firebase.collection || DEFAULT_COLLECTION).trim() || DEFAULT_COLLECTION;
+      try {
+        await firestoreDb.collection(colName).doc(patient.id).set(patient, { merge: true });
+      } catch (e) {
+        console.error('Firestore write failed:', e);
+      }
+    }
+
+    async function deletePatientFromFirestore(patientId) {
+      saveLocalState();
+      if (!firestoreDb) return;
+      const colName = (state.firebase.collection || DEFAULT_COLLECTION).trim() || DEFAULT_COLLECTION;
+      try {
+        await firestoreDb.collection(colName).doc(patientId).delete();
+      } catch (e) {
+        console.error('Firestore delete failed:', e);
+      }
+    }
+
+    async function syncMetaToFirestore() {
+      saveLocalState();
+      if (!firestoreDb) return;
+      const colName = (state.firebase.collection || DEFAULT_COLLECTION).trim() || DEFAULT_COLLECTION;
+      try {
+        await firestoreDb.collection(colName).doc('_ward_meta').set({
+          thresholds: state.thresholds,
+          coAdmins: state.coAdmins,
+          staff: state.staff,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (e) {
+        console.error('Firestore meta write failed:', e);
+      }
+    }
+
+    function getPatientAlerts(patient) {
+      const t = state.thresholds;
+      const vitals = [...(patient.vitals || [])].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const latest = vitals[0];
+      if (!latest) return [];
+      const alerts = [];
+      if (latest.sbp != null && (latest.sbp >= t.sbpHigh || latest.sbp <= t.sbpLow)) alerts.push(`SBP ${latest.sbp}`);
+      if (latest.dbp != null && (latest.dbp >= t.dbpHigh || latest.dbp <= t.dbpLow)) alerts.push(`DBP ${latest.dbp}`);
+      if (latest.hr != null && (latest.hr >= t.hrHigh || latest.hr <= t.hrLow)) alerts.push(`HR ${latest.hr}`);
+      if (latest.temp != null && (latest.temp >= t.tempHigh || latest.temp <= t.tempLow)) alerts.push(`Temp ${latest.temp}°C`);
+      if (latest.spo2 != null && latest.spo2 <= t.spo2Low) alerts.push(`SpO2 ${latest.spo2}%`);
+      if (latest.rr != null && (latest.rr >= t.rrHigh || latest.rr <= t.rrLow)) alerts.push(`RR ${latest.rr}`);
+      if (latest.urine != null && latest.urine < t.urineLow) alerts.push(`Urine ${latest.urine}mL/h`);
+      return alerts;
+    }
+
+    function renderStaffDropdown() {
+      const menu = document.getElementById('staffDropdownMenu');
+      const active = state.activeStaff || { name: 'Select Active Staff', role: '' };
+      document.getElementById('activeStaffLabel').textContent = active.name;
+
+      let html = '';
+
+      // Interns Accordion
+      html += `<div class="mb-1">
+        <button type="button" data-section="interns" class="dd-section w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+          <span>Intern Doctors (A–G)</span><span>${dropdownOpenSections.interns ? '−' : '+'}</span>
+        </button>`;
+      if (dropdownOpenSections.interns) {
+        html += `<div class="pl-2 mt-1 space-y-1">`;
+        Object.entries(state.staff.interns).forEach(([group, names]) => {
+          const isOpen = !!dropdownOpenSubgroups[group];
+          html += `<div>
+            <button type="button" data-subgroup="${group}" class="dd-subgroup w-full flex items-center justify-between px-2 py-1.5 rounded text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <span>${group}</span><span>${isOpen ? '−' : '+'}</span>
+            </button>`;
+          if (isOpen) {
+            html += `<div class="pl-3 space-y-0.5 my-1">`;
+            names.forEach(name => {
+              html += `<button type="button" data-staff-name="${name}" data-staff-role="Intern Doctor (${group})" class="dd-pick block w-full text-left px-2 py-1 rounded text-xs hover:bg-rose-50 hover:text-rose-700">${name}</button>`;
+            });
+            html += `</div>`;
+          }
+          html += `</div>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div>`;
+
+      // Doctors Accordion
+      html += `<div class="mb-1">
+        <button type="button" data-section="doctors" class="dd-section w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+          <span>Doctors</span><span>${dropdownOpenSections.doctors ? '−' : '+'}</span>
+        </button>`;
+      if (dropdownOpenSections.doctors) {
+        html += `<div class="pl-2 mt-1 space-y-1">`;
+        Object.entries(state.staff.doctors).forEach(([rank, names]) => {
+          const key = 'doc_' + rank;
+          const isOpen = !!dropdownOpenSubgroups[key];
+          html += `<div>
+            <button type="button" data-subgroup="${key}" class="dd-subgroup w-full flex items-center justify-between px-2 py-1.5 rounded text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <span>${rank}</span><span>${isOpen ? '−' : '+'}</span>
+            </button>`;
+          if (isOpen) {
+            html += `<div class="pl-3 space-y-0.5 my-1">`;
+            if (!names.length) {
+              html += `<div class="px-2 py-1 text-[11px] text-slate-400">Empty (Add in Admin)</div>`;
+            } else {
+              names.forEach(name => {
+                html += `<button type="button" data-staff-name="${name}" data-staff-role="${rank}" class="dd-pick block w-full text-left px-2 py-1 rounded text-xs hover:bg-rose-50 hover:text-rose-700">${name}</button>`;
+              });
+            }
+            html += `</div>`;
+          }
+          html += `</div>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div>`;
+
+      // Nurses Accordion
+      html += `<div>
+        <button type="button" data-section="nurses" class="dd-section w-full flex items-center justify-between px-2.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+          <span>Nursing Staff</span><span>${dropdownOpenSections.nurses ? '−' : '+'}</span>
+        </button>`;
+      if (dropdownOpenSections.nurses) {
+        html += `<div class="pl-2 mt-1 space-y-0.5">`;
+        if (!state.staff.nurses.length) {
+          html += `<div class="px-2 py-1 text-[11px] text-slate-400">Empty (Add in Admin)</div>`;
+        } else {
+          state.staff.nurses.forEach(name => {
+            html += `<button type="button" data-staff-name="${name}" data-staff-role="Nurse" class="dd-pick block w-full text-left px-2 py-1 rounded text-xs hover:bg-rose-50 hover:text-rose-700">${name}</button>`;
+          });
+        }
+        html += `</div>`;
+      }
+      html += `</div>`;
+
+      menu.innerHTML = html;
+    }
+
+    function renderPatients() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+      const alertsOnly = document.getElementById('alertsOnlyToggle').checked;
+      const grid = document.getElementById('patientsGrid');
+      const bannerList = document.getElementById('alertsBannerList');
+
+      let totalAlerts = 0;
+      const bannerChips = [];
+
+      const filtered = state.patients.filter(p => {
+        const alerts = getPatientAlerts(p);
+        totalAlerts += alerts.length;
+        if (alerts.length) {
+          bannerChips.push(`<button type="button" onclick="openPatientDetail('${p.id}')" class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-semibold">Bed ${p.bed || '-'}: ${p.name} (${alerts.join(', ')})</button>`);
+        }
+        if (alertsOnly && !alerts.length) return false;
+        if (!q) return true;
+        return [p.name, p.bed, p.diagnosis, p.parity].some(v => String(v || '').toLowerCase().includes(q));
+      });
+
+      document.getElementById('statPatients').textContent = state.patients.length;
+      document.getElementById('statAlerts').textContent = totalAlerts;
+      document.getElementById('statRole').textContent = state.isAdminUnlocked ? 'Admin (PIN)' : (hasElevatedAccess() ? 'Co-Admin' : 'Standard');
+      bannerList.innerHTML = bannerChips.length ? bannerChips.join('') : '<span class="text-xs text-slate-400">No active vital alerts.</span>';
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-xl p-8 text-center text-slate-500 border border-slate-200">No patients match the current filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const alerts = getPatientAlerts(p);
+        const latestV = [...(p.vitals || [])].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];
+        return `
+          <div onclick="openPatientDetail('${p.id}')" class="cursor-pointer bg-white rounded-xl p-4 shadow-sm border ${alerts.length ? 'border-rose-400' : 'border-slate-200'} hover:border-slate-400 transition space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-base text-slate-900">${p.name}</div>
+                <div class="text-xs text-slate-500">Bed ${p.bed || '-'} • ${p.parity || 'N/A'}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded text-xs font-semibold ${alerts.length ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                ${alerts.length ? alerts.length + ' Alert' : 'Stable'}
+              </span>
+            </div>
+            <div class="text-xs text-slate-700 font-medium">${p.diagnosis || 'No diagnosis'}</div>
+            <div class="text-xs text-slate-500 bg-slate-50 rounded-lg p-2">
+              ${latestV ? `BP ${latestV.sbp || '-'}/${latestV.dbp || '-'} • HR ${latestV.hr || '-'} • T ${latestV.temp || '-'}°C • SpO2 ${latestV.spo2 || '-'}% • UO ${latestV.urine || '-'}` : 'No vitals logged yet'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function buildSvgTrend(vitals) {
+      const sorted = [...(vitals || [])].filter(v => v.sbp != null || v.hr != null).sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)).slice(-12);
+      if (sorted.length < 2) return '<div class="text-xs text-slate-400">Need at least 2 vital entries for trend SVG.</div>';
+      const w = 640, h = 150, pad = 24;
+      const pts = (key, maxVal) => sorted.map((v, i) => {
+        const x = pad + (i / (sorted.length - 1)) * (w - pad * 2);
+        const val = Number(v[key] || 0);
+        const y = h - pad - Math.min(1, Math.max(0, val / maxVal)) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-36 bg-slate-50 rounded-lg border border-slate-200">
+          <polyline fill="none" stroke="#e11d48" stroke-width="2.5" points="${pts('sbp', 220)}" />
+          <polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pts('hr', 180)}" />
+        </svg>
+        <div class="flex gap-4 text-[11px] text-slate-500 mt-1">
+          <span class="text-rose-600 font-semibold">— SBP</span>
+          <span class="text-blue-600 font-semibold">— HR</span>
+        </div>
+      `;
+    }
+
+    function openPatientDetail(patientId) {
+      selectedPatientId = patientId;
+      const p = state.patients.find(x => x.id === patientId);
+      if (!p) return;
+
+      const elevated = hasElevatedAccess();
+      document.getElementById('detailTitle').textContent = `${p.name} (Bed ${p.bed || '-'})`;
+      document.getElementById('detailSubtitle').textContent = `${p.parity || ''} • ${p.diagnosis || ''}`;
+      document.getElementById('detailEditPatientBtn').classList.toggle('hidden', !elevated);
+      document.getElementById('detailDeletePatientBtn').classList.toggle('hidden', !elevated);
+
+      const vitals = [...(p.vitals || [])].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+      const meds = [...(p.meds || [])].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+      document.getElementById('detailBody').innerHTML = `
+        <div class="bg-slate-50 rounded-xl p-3 text-xs text-slate-700">${p.notes || 'No background notes.'}</div>
+        <div>
+          <h4 class="font-bold text-sm mb-2">Vital Trends</h4>
+          ${buildSvgTrend(vitals)}
+        </div>
+        <div>
+          <h4 class="font-bold text-sm mb-2">Vitals &amp; Notes Flow Sheet</h4>
+          <div class="overflow-x-auto border rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 text-slate-600">
+                <tr>
+                  <th class="p-2">Time</th><th class="p-2">BP</th><th class="p-2">HR</th><th class="p-2">Temp</th><th class="p-2">SpO2</th><th class="p-2">RR</th><th class="p-2">Urine</th><th class="p-2">Note / Staff</th><th class="p-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${vitals.map(v => `
+                  <tr class="border-t">
+                    <td class="p-2 whitespace-nowrap">${new Date(v.timestamp || Date.now()).toLocaleString()}</td>
+                    <td class="p-2">${v.sbp || '-'}/${v.dbp || '-'}</td>
+                    <td class="p-2">${v.hr || '-'}</td>
+                    <td class="p-2">${v.temp || '-'}</td>
+                    <td class="p-2">${v.spo2 || '-'}</td>
+                    <td class="p-2">${v.rr || '-'}</td>
+                    <td class="p-2">${v.urine || '-'}</td>
+                    <td class="p-2">${v.note || ''} <span class="text-slate-400">(${v.by || ''})</span></td>
+                    <td class="p-2 whitespace-nowrap">
+                      ${elevated ? `
+                        <button type="button" onclick="editVital('${p.id}','${v.id}')" class="text-indigo-600 font-semibold mr-2">Edit</button>
+                        <button type="button" onclick="deleteVital('${p.id}','${v.id}')" class="text-rose-600 font-semibold">Del</button>
+                      ` : '<span class="text-slate-400">—</span>'}
+                    </td>
+                  </tr>
+                `).join('') || '<tr><td colspan="9" class="p-3 text-center text-slate-400">No vitals recorded.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h4 class="font-bold text-sm mb-2">Medications &amp; Orders</h4>
+          <div class="space-y-2">
+            ${meds.map(m => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border bg-white text-xs">
+                <div>
+                  <span class="font-semibold">${m.name}</span>
+                  ${m.note ? `<span class="text-slate-500"> — ${m.note}</span>` : ''}
+                  <div class="text-[11px] text-slate-400">${new Date(m.timestamp || Date.now()).toLocaleString()} • ${m.by || ''}</div>
+                </div>
+                ${elevated ? `
+                  <div class="flex gap-2">
+                    <button type="button" onclick="editMed('${p.id}','${m.id}')" class="text-indigo-600 font-semibold">Edit</button>
+                    <button type="button" onclick="deleteMed('${p.id}','${m.id}')" class="text-rose-600 font-semibold">Del</button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('') || '<div class="text-xs text-slate-400">No medications logged.</div>'}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('patientDetailModal').classList.remove('hidden');
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function editVital(pid, vid) {
+      const p = state.patients.find(x => x.id === pid);
+      const v = p && (p.vitals || []).find(x => x.id === vid);
+      if (!v) return;
+      document.getElementById('vitalsModalTitle').textContent = 'Edit Vitals & Timestamp';
+      document.getElementById('vitalEditId').value = v.id;
+      document.getElementById('vSbp').value = v.sbp ?? '';
+      document.getElementById('vDbp').value = v.dbp ?? '';
+      document.getElementById('vHr').value = v.hr ?? '';
+      document.getElementById('vTemp').value = v.temp ?? '';
+      document.getElementById('vSpo2').value = v.spo2 ?? '';
+      document.getElementById('vRr').value = v.rr ?? '';
+      document.getElementById('vUrine').value = v.urine ?? '';
+      document.getElementById('vNote').value = v.note || '';
+      document.getElementById('vTimestampWrap').classList.toggle('hidden', !hasElevatedAccess());
+      document.getElementById('vTimestamp').value = toInputDateTime(v.timestamp);
+      openModal('vitalsModal');
+    }
+
+    async function deleteVital(pid, vid) {
+      if (!hasElevatedAccess()) return;
+      const p = state.patients.find(x => x.id === pid);
+      if (!p) return;
+      p.vitals = (p.vitals || []).filter(x => x.id !== vid);
+      await syncPatientToFirestore(p);
+      openPatientDetail(pid);
+      renderPatients();
+    }
+
+    function editMed(pid, mid) {
+      const p = state.patients.find(x => x.id === pid);
+      const m = p && (p.meds || []).find(x => x.id === mid);
+      if (!m) return;
+      document.getElementById('medModalTitle').textContent = 'Edit Medication & Timestamp';
+      document.getElementById('medEditId').value = m.id;
+      document.getElementById('mName').value = m.name || '';
+      document.getElementById('mNote').value = m.note || '';
+      document.getElementById('mTimestampWrap').classList.toggle('hidden', !hasElevatedAccess());
+      document.getElementById('mTimestamp').value = toInputDateTime(m.timestamp);
+      openModal('medModal');
+    }
+
+    async function deleteMed(pid, mid) {
+      if (!hasElevatedAccess()) return;
+      const p = state.patients.find(x => x.id === pid);
+      if (!p) return;
+      p.meds = (p.meds || []).filter(x => x.id !== mid);
+      await syncPatientToFirestore(p);
+      openPatientDetail(pid);
+    }
+
+    function renderAdminTab() {
+      const body = document.getElementById('adminTabBody');
+      document.querySelectorAll('.admin-tab').forEach(btn => {
+        const active = btn.dataset.adminTab === activeAdminTab;
+        btn.className = 'admin-tab px-3 py-1.5 rounded-lg text-xs font-semibold ' + (active ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-800');
+      });
+
+      if (activeAdminTab === 'coadmins') {
+        body.innerHTML = `
+          <div class="flex gap-2">
+            <input id="newCoAdminName" placeholder="Co-Admin full name" class="flex-1 px-3 py-2 rounded-lg border text-sm" />
+            <button id="addCoAdminBtn" type="button" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Add</button>
+          </div>
+          <div class="space-y-1">
+            ${state.coAdmins.map((n, i) => `
+              <div class="flex justify-between items-center px-3 py-2 rounded border text-sm">
+                <span>${n}</span>
+                <button type="button" onclick="removeCoAdmin(${i})" class="text-rose-600 text-xs font-semibold">Remove</button>
+              </div>
+            `).join('') || '<div class="text-xs text-slate-400">No Co-Admins added.</div>'}
+          </div>
+        `;
+        document.getElementById('addCoAdminBtn').onclick = async () => {
+          const val = document.getElementById('newCoAdminName').value.trim();
+          if (!val) return;
+          state.coAdmins.push(val);
+          await syncMetaToFirestore();
+          renderAdminTab();
+          renderPatients();
+        };
+      } else if (activeAdminTab === 'staff') {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="staffCategorySelect" class="px-3 py-2 rounded-lg border text-sm">
+              ${Object.keys(state.staff.doctors).map(r => `<option value="doc:${r}">Doctor — ${r}</option>`).join('')}
+              <option value="nurse">Nurse</option>
+              ${Object.keys(state.staff.interns).map(g => `<option value="intern:${g}">Intern — ${g}</option>`).join('')}
+            </select>
+            <input id="newStaffName" placeholder="Staff name" class="px-3 py-2 rounded-lg border text-sm" />
+            <button id="addStaffBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Add Staff</button>
+          </div>
+          <div class="text-xs text-slate-500">Nurses: ${state.staff.nurses.join(', ') || 'None'}</div>
+        `;
+        document.getElementById('addStaffBtn').onclick = async () => {
+          const cat = document.getElementById('staffCategorySelect').value;
+          const name = document.getElementById('newStaffName').value.trim();
+          if (!name) return;
+          if (cat === 'nurse') state.staff.nurses.push(name);
+          else if (cat.startsWith('doc:')) state.staff.doctors[cat.slice(4)].push(name);
+          else if (cat.startsWith('intern:')) state.staff.interns[cat.slice(7)].push(name);
+          await syncMetaToFirestore();
+          renderStaffDropdown();
+          renderAdminTab();
+        };
+      } else if (activeAdminTab === 'thresholds') {
+        const t = state.thresholds;
+        body.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            ${Object.entries(t).map(([k, v]) => `
+              <label class="block"><span class="text-slate-600">${k}</span><input data-th="${k}" type="number" step="0.1" value="${v}" class="mt-1 w-full px-2 py-1.5 rounded border" /></label>
+            `).join('')}
+          </div>
+          <button id="saveThresholdsBtn" type="button" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Save Thresholds</button>
+        `;
+        document.getElementById('saveThresholdsBtn').onclick = async () => {
+          document.querySelectorAll('[data-th]').forEach(inp => {
+            state.thresholds[inp.dataset.th] = Number(inp.value);
+          });
+          await syncMetaToFirestore();
+          renderPatients();
+          alert('Thresholds saved.');
+        };
+      } else if (activeAdminTab === 'firebase') {
+        const cfg = state.firebase.config;
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <label class="block col-span-2"><span class="font-semibold">Collection Name</span><input id="fbCol" value="${state.firebase.collection}" class="mt-1 w-full px-3 py-2 rounded border" /></label>
+            <label class="block"><span class="font-semibold">apiKey</span><input id="fbApiKey" value="${cfg.apiKey || ''}" class="mt-1 w-full px-3 py-2 rounded border" /></label>
+            <label class="block"><span class="font-semibold">authDomain</span><input id="fbAuthDomain" value="${cfg.authDomain || ''}" class="mt-1 w-full px-3 py-2 rounded border" /></label>
+            <label class="block"><span class="font-semibold">projectId</span><input id="fbProjectId" value="${cfg.projectId || ''}" class="mt-1 w-full px-3 py-2 rounded border" /></label>
+            <label class="block"><span class="font-semibold">appId</span><input id="fbAppId" value="${cfg.appId || ''}" class="mt-1 w-full px-3 py-2 rounded border" /></label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="saveFbBtn" type="button" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Save &amp; Reconnect</button>
+            <button id="pushLocalBtn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Push Local to Firestore</button>
+          </div>
+        `;
+        document.getElementById('saveFbBtn').onclick = () => {
+          state.firebase.collection = document.getElementById('fbCol').value.trim() || DEFAULT_COLLECTION;
+          state.firebase.config.apiKey = document.getElementById('fbApiKey').value.trim();
+          state.firebase.config.authDomain = document.getElementById('fbAuthDomain').value.trim();
+          state.firebase.config.projectId = document.getElementById('fbProjectId').value.trim();
+          state.firebase.config.appId = document.getElementById('fbAppId').value.trim();
+          saveLocalState();
+          initFirestoreListener();
+        };
+        document.getElementById('pushLocalBtn').onclick = async () => {
+          for (const p of state.patients) await syncPatientToFirestore(p);
+          await syncMetaToFirestore();
+          alert('Local data pushed to Firestore.');
+        };
+      } else if (activeAdminTab === 'backup') {
+        body.innerHTML = `
+          <div class="flex flex-wrap gap-2">
+            <button id="exportJsonBtn" type="button" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold">Export JSON Backup</button>
+            <label class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer">
+              Import JSON <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="resetAllBtn" type="button" class="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold">Clear Local Data</button>
+          </div>
+        `;
+        document.getElementById('exportJsonBtn').onclick = () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `obgyn-ward-backup-${Date.now()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+        document.getElementById('importJsonInput').onchange = async e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed.patients)) state.patients = parsed.patients;
+          if (parsed.thresholds) state.thresholds = { ...DEFAULT_THRESHOLDS, ...parsed.thresholds };
+          if (Array.isArray(parsed.coAdmins)) state.coAdmins = parsed.coAdmins;
+          saveLocalState();
+          renderAll();
+          alert('Backup imported.');
+        };
+        document.getElementById('resetAllBtn').onclick = () => {
+          if (!confirm('Clear local patients cache?')) return;
+          state.patients = [];
+          saveLocalState();
+          renderAll();
+        };
+      }
+    }
+
+    async function removeCoAdmin(index) {
+      state.coAdmins.splice(index, 1);
+      await syncMetaToFirestore();
+      renderAdminTab();
+      renderPatients();
+    }
+
+    function renderAll() {
+      renderStaffDropdown();
+      renderPatients();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadLocalState();
+        renderAll();
+        initFirestoreListener();
+
+        // Dropdown toggles (do NOT close when expanding sections/subgroups)
+        const ddBtn = document.getElementById('staffDropdownBtn');
+        const ddMenu = document.getElementById('staffDropdownMenu');
+        ddBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          ddMenu.classList.toggle('hidden');
+        });
+        ddMenu.addEventListener('click', e => {
+          e.stopPropagation();
+          const sec = e.target.closest('.dd-section');
+          if (sec) {
+            const k = sec.dataset.section;
+            dropdownOpenSections[k] = !dropdownOpenSections[k];
+            renderStaffDropdown();
+            return;
+          }
+          const sub = e.target.closest('.dd-subgroup');
+          if (sub) {
+            const k = sub.dataset.subgroup;
+            dropdownOpenSubgroups[k] = !dropdownOpenSubgroups[k];
+            renderStaffDropdown();
+            return;
+          }
+          const pick = e.target.closest('.dd-pick');
+          if (pick) {
+            state.activeStaff = { name: pick.dataset.staffName, role: pick.dataset.staffRole };
+            saveLocalState();
+            renderStaffDropdown();
+            renderPatients();
+            ddMenu.classList.add('hidden');
+          }
+        });
+        document.addEventListener('click', () => ddMenu.classList.add('hidden'));
+
+        // Modal close buttons
+        document.querySelectorAll('[data-close]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.close));
+        });
+        document.getElementById('closeDetailBtn').addEventListener('click', () => closeModal('patientDetailModal'));
+
+        // Search & filter
+        document.getElementById('searchInput').addEventListener('input', renderPatients);
+        document.getElementById('alertsOnlyToggle').addEventListener('change', renderPatients);
+
+        // Admit / Edit Patient
+        document.getElementById('openAddPatientBtn').addEventListener('click', () => {
+          document.getElementById('patientModalTitle').textContent = 'Admit Patient';
+          document.getElementById('patientEditId').value = '';
+          document.getElementById('patientForm').reset();
+          document.getElementById('pAdmittedAt').value = toInputDateTime(Date.now());
+          openModal('patientModal');
+        });
+        document.getElementById('detailEditPatientBtn').addEventListener('click', () => {
+          const p = state.patients.find(x => x.id === selectedPatientId);
+          if (!p) return;
+          document.getElementById('patientModalTitle').textContent = 'Edit Patient';
+          document.getElementById('patientEditId').value = p.id;
+          document.getElementById('pName').value = p.name || '';
+          document.getElementById('pBed').value = p.bed || '';
+          document.getElementById('pParity').value = p.parity || '';
+          document.getElementById('pDiagnosis').value = p.diagnosis || '';
+          document.getElementById('pNotes').value = p.notes || '';
+          document.getElementById('pAdmittedAt').value = toInputDateTime(p.admittedAt);
+          openModal('patientModal');
+        });
+        document.getElementById('detailDeletePatientBtn').addEventListener('click', async () => {
+          if (!hasElevatedAccess() || !selectedPatientId) return;
+          if (!confirm('Delete this patient record?')) return;
+          const id = selectedPatientId;
+          state.patients = state.patients.filter(x => x.id !== id);
+          await deletePatientFromFirestore(id);
+          closeModal('patientDetailModal');
+          renderPatients();
+        });
+        document.getElementById('patientForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const editId = document.getElementById('patientEditId').value;
+          const payload = {
+            name: document.getElementById('pName').value.trim(),
+            bed: document.getElementById('pBed').value.trim(),
+            parity: document.getElementById('pParity').value.trim(),
+            diagnosis: document.getElementById('pDiagnosis').value.trim(),
+            notes: document.getElementById('pNotes').value.trim(),
+            admittedAt: parseDateTimeInput(document.getElementById('pAdmittedAt').value, Date.now())
+          };
+          if (editId) {
+            const p = state.patients.find(x => x.id === editId);
+            if (p) {
+              Object.assign(p, payload);
+              await syncPatientToFirestore(p);
+              openPatientDetail(p.id);
+            }
+          } else {
+            const newPatient = {
+              id: 'pt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              ...payload,
+              vitals: [],
+              meds: []
+            };
+            state.patients.unshift(newPatient);
+            await syncPatientToFirestore(newPatient);
+          }
+          closeModal('patientModal');
+          renderPatients();
+        });
+
+        // Vitals Modal
+        document.getElementById('detailLogVitalsBtn').addEventListener('click', () => {
+          document.getElementById('vitalsModalTitle').textContent = 'Log Vitals & Note';
+          document.getElementById('vitalEditId').value = '';
+          document.getElementById('vitalsForm').reset();
+          const elevated = hasElevatedAccess();
+          document.getElementById('vTimestampWrap').classList.toggle('hidden', !elevated);
+          document.getElementById('vTimestamp').value = toInputDateTime(Date.now());
+          openModal('vitalsModal');
+          setTimeout(() => document.getElementById('vSbp').focus(), 30);
+        });
+        document.getElementById('vitalsForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const p = state.patients.find(x => x.id === selectedPatientId);
+          if (!p) return;
+          const editId = document.getElementById('vitalEditId').value;
+          const numOrNull = id => {
+            const raw = document.getElementById(id).value;
+            return raw === '' ? null : Number(raw);
+          };
+          const elevated = hasElevatedAccess();
+          const entry = {
+            id: editId || ('v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+            sbp: numOrNull('vSbp'),
+            dbp: numOrNull('vDbp'),
+            hr: numOrNull('vHr'),
+            temp: numOrNull('vTemp'),
+            spo2: numOrNull('vSpo2'),
+            rr: numOrNull('vRr'),
+            urine: numOrNull('vUrine'),
+            note: document.getElementById('vNote').value.trim(),
+            by: (state.activeStaff && state.activeStaff.name) || 'Staff',
+            timestamp: elevated ? parseDateTimeInput(document.getElementById('vTimestamp').value, Date.now()) : Date.now()
+          };
+          p.vitals = p.vitals || [];
+          if (editId) {
+            const idx = p.vitals.findIndex(x => x.id === editId);
+            if (idx >= 0) p.vitals[idx] = entry;
+          } else {
+            p.vitals.push(entry);
+          }
+          await syncPatientToFirestore(p);
+          closeModal('vitalsModal');
+          openPatientDetail(p.id);
+          renderPatients();
+        });
+
+        // Med Modal
+        document.getElementById('detailLogMedBtn').addEventListener('click', () => {
+          document.getElementById('medModalTitle').textContent = 'Medication / Order';
+          document.getElementById('medEditId').value = '';
+          document.getElementById('medForm').reset();
+          const elevated = hasElevatedAccess();
+          document.getElementById('mTimestampWrap').classList.toggle('hidden', !elevated);
+          document.getElementById('mTimestamp').value = toInputDateTime(Date.now());
+          openModal('medModal');
+          setTimeout(() => document.getElementById('mName').focus(), 30);
+        });
+        document.getElementById('medForm').addEventListener('submit', async e => {
+          e.preventDefault();
+          const p = state.patients.find(x => x.id === selectedPatientId);
+          if (!p) return;
+          const editId = document.getElementById('medEditId').value;
+          const elevated = hasElevatedAccess();
+          const med = {
+            id: editId || ('m_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+            name: document.getElementById('mName').value.trim(),
+            note: document.getElementById('mNote').value.trim(),
+            by: (state.activeStaff && state.activeStaff.name) || 'Staff',
+            timestamp: elevated ? parseDateTimeInput(document.getElementById('mTimestamp').value, Date.now()) : Date.now()
+          };
+          p.meds = p.meds || [];
+          if (editId) {
+            const idx = p.meds.findIndex(x => x.id === editId);
+            if (idx >= 0) p.meds[idx] = med;
+          } else {
+            p.meds.push(med);
+          }
+          await syncPatientToFirestore(p);
+          closeModal('medModal');
+          openPatientDetail(p.id);
+        });
+
+        // Admin Panel
+        document.getElementById('openAdminBtn').addEventListener('click', () => {
+          openModal('adminModal');
+          document.getElementById('adminAuthBox').classList.toggle('hidden', state.isAdminUnlocked);
+          document.getElementById('adminPanelContent').classList.toggle('hidden', !state.isAdminUnlocked);
+          if (state.isAdminUnlocked) renderAdminTab();
+        });
+        document.getElementById('adminPinSubmit').addEventListener('click', () => {
+          const pin = document.getElementById('adminPinInput').value.trim();
+          if (pin !== ADMIN_PIN) {
+            alert('Invalid PIN.');
+            return;
+          }
+          state.isAdminUnlocked = true;
+          document.getElementById('adminAuthBox').classList.add('hidden');
+          document.getElementById('adminPanelContent').classList.remove('hidden');
+          renderAdminTab();
+          renderPatients();
+        });
+        document.querySelectorAll('.admin-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeAdminTab = btn.dataset.adminTab;
+            renderAdminTab();
+          });
+        });
+
+        // Print Handover
+        document.getElementById('openPrintBtn').addEventListener('click', () => {
+          const body = document.getElementById('printBody');
+          body.innerHTML = `
+            <div class="border-b pb-2">
+              <h2 class="text-xl font-bold">OB/GYN Inpatient Ward Handover</h2>
+              <p class="text-xs text-slate-500">Generated: ${new Date().toLocaleString()} • Active Staff: ${(state.activeStaff && state.activeStaff.name) || ''}</p>
+            </div>
+            ${state.patients.map(p => {
+              const latestV = [...(p.vitals || [])].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];
+              return `
+                <div class="border rounded-lg p-3 space-y-1">
+                  <div class="font-bold">${p.name} — Bed ${p.bed || '-'} (${p.parity || ''})</div>
+                  <div class="text-xs text-slate-700">Diagnosis: ${p.diagnosis || '-'}</div>
+                  <div class="text-xs text-slate-600">Latest Vitals: ${latestV ? `BP ${latestV.sbp}/${latestV.dbp}, HR ${latestV.hr}, T ${latestV.temp}°C, SpO2 ${latestV.spo2}%, UO ${latestV.urine}` : 'None'}</div>
+                </div>
+              `;
+            }).join('')}
+          `;
+          openModal('printModal');
+        });
+      } catch (err) {
+        console.error(err);
+        showFatal('Initialization error: ' + err.message);
+      }
+    });
+  </script>
+</body>
+</html>
